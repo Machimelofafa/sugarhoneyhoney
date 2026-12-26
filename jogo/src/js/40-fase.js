@@ -75,7 +75,7 @@ function quadroDoFogo(slot, t) {
 let TOPO_CHAMA = null;
 function medirChamas() {
   const L = A.layers.fire;
-  const ehChama = PALRGB.map(([r, g, b]) => r > 100 && g > 40 && r - b > 40 && Math.abs(r - g) > 15);
+  const ehChama = PALFORMA.map(([r, g, b]) => r > 100 && g > 40 && r - b > 40 && Math.abs(r - g) > 15);
   TOPO_CHAMA = L.frames.map(f => {
     const idx = unb64(f), topo = new Int16Array(L.w);
     for (let c = 0; c < L.w; c++) {
@@ -85,6 +85,17 @@ function medirChamas() {
     }
     return topo;
   });
+}
+// a laje que corre por cima do fosso, sempre no trecho sem fogo (na abertura ela vai da direita para a esquerda, com o
+// fogo abrindo caminho): coluna do meio dela em cada momento do ciclo
+const LAJE_ROTA = [[0, 99], [75, 99], [118, 77], [140, 77], [185, 55], [235, 52], [300, 99]];
+function lajeMeio(t) {
+  const p = (t % FOGO.ciclo + FOGO.ciclo) % FOGO.ciclo;
+  for (let i = 1; i < LAJE_ROTA.length; i++) {
+    const [t0, x0] = LAJE_ROTA[i - 1], [t1, x1] = LAJE_ROTA[i];
+    if (p <= t1) return x0 + (x1 - x0) * (p - t0) / (t1 - t0);
+  }
+  return 99;
 }
 // passo do vídeo que cada coluna do fosso mostra no instante t (-1 = fora das chamas). Entre duas chamas vizinhas
 // o corte muda de lugar (até 5 colunas) para cair onde as duas estão mais baixas: sem chama cortada a prumo.
@@ -107,14 +118,24 @@ function quadrosPorColuna(t) {
   colunasT = t; colunasFogo = col;
   return col;
 }
+// perto do corte entre dois passos diferentes a chama vai baixando até a emenda, em vez de acabar num corte reto
+const AFINA = [0.25, 0.5, 0.72, 0.9];
+function afinaFogo(col) {
+  const f = new Float32Array(col.length).fill(1);
+  for (let c = 0; c + 1 < col.length; c++) if (col[c] !== col[c + 1]) for (let i = 0; i < AFINA.length; i++) {
+    if (c - i >= 0) f[c - i] = Math.min(f[c - i], AFINA[i]);
+    if (c + 1 + i < f.length) f[c + 1 + i] = Math.min(f[c + 1 + i], AFINA[i]);
+  }
+  return f;
+}
 // a chama pega o herói se passar mais de 5 linhas acima dos pés dele, em qualquer coluna do tronco
 function fogoPega(x, y, t) {
   if (y < FOGO.y - 60) return false;
-  const L = A.layers.fire, col = quadrosPorColuna(t);
+  const L = A.layers.fire, col = quadrosPorColuna(t), fat = afinaFogo(col);
   for (let cx = Math.ceil(x - 2.5); cx <= Math.floor(x + 2.5); cx++) {
     const k = col[cx - L.x];
     if (k === undefined || k < 0) continue;
-    const topo = TOPO_CHAMA[k][cx - L.x];
+    const tc = TOPO_CHAMA[k][cx - L.x], topo = tc && FOGO.y - (FOGO.y - tc) * fat[cx - L.x];
     if (topo && y - topo > 5) return true;
   }
   return false;
@@ -126,7 +147,7 @@ function fogoPega(x, y, t) {
 let TOPO_JACARE = null;
 function medirJacare() {
   const L = A.layers.croc;
-  const verde = PALRGB.map(([r, g, b]) => g > 60 && g > r + 20 && g > b + 20);
+  const verde = PALFORMA.map(([r, g, b]) => g > 60 && g > r + 20 && g > b + 20);
   TOPO_JACARE = L.frames.map(f => {
     const idx = unb64(f), topo = new Int16Array(L.w);
     for (let c = 0; c < L.w; c++) for (let r = 0; r < L.h; r++) if (verde[idx[r * L.w + c]]) { topo[c] = L.y + r; break; }

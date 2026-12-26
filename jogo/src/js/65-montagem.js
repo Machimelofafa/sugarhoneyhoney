@@ -61,8 +61,15 @@ function desenhaLogo(ctx, v, alfa) {
   ctx.drawImage(logoImg, (k % L.cols) * L.w, Math.floor(k / L.cols) * L.h, L.w, L.h, 0, 0, w, h);
   ctx.restore();
 }
-// close do painel da esquerda (quadros 208-258): o mesmo cenário ampliado, os corações entrando um a um
-const PAINEL = { x: 41, y: 0, w: 41, h: 57, entra: [230, 237, 245, 252] };
+// close do painel da esquerda (quadros 208-258): o próprio plano do vídeo, os corações entrando um a um
+const PAINEL = { entra: [230, 237, 245, 252] };
+function desenhaPainel(ctx) {
+  const w = ctx.canvas.width, h = ctx.canvas.height, p = PC.painel, x0 = 4, y0 = 2.33, kx = w / 234.67, ky = h / 176.33;   // o recorte da tela na folha
+  ctx.save(); ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(pecasImg, p.sx + x0, p.sy + y0, 234.67, 176.33, 0, 0, w, h);
+  for (let k = 0; k < coracoesPainel(); k++) { const c = PC['casa.' + k]; ctx.drawImage(pecasImg, c.sx, c.sy, c.sw, c.sh, (c.x - x0) * kx, (c.y - y0) * ky, c.w * kx, c.h * ky); }
+  ctx.restore();
+}
 const coracoesPainel = () => PAINEL.entra.filter(q => quadroVideo() >= q).length;
 
 // ---------- letreiros ----------

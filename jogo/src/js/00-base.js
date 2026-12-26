@@ -5,7 +5,9 @@
 // ===================================================================
 const A = JSON.parse(document.getElementById('cenario').textContent);
 const W = A.W, H = A.H, ASPECT = 1.86;
-const PAL = A.pal;
+const HD = A.hd;                 // cenário com os pixels do vídeo (ferramentas/hd/cenario_hd.py)
+const HX = HD.hx, HY = HD.hy;    // px da placa por célula
+const PAL = HD.pal;              // cores medidas no quadro de referência
 const STEP_FRAMES = 10;          // o cenário original anima a ~6 passos por segundo
 const FONT = "'Jost', 'Futura', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif";
 const OUT = '#000000';
@@ -22,11 +24,13 @@ function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >
 function R(ctx, x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
 function unb64(s) { const t = atob(s), a = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; }
 const PALRGB = PAL.map(hexToRgb);
+const PALFORMA = A.pal.map(hexToRgb);   // paleta das camadas antigas: só para achar o contorno das chamas e do jacaré
 
 // ---------- telas ----------
-// buf: o cenário na grade de células; screen: a saída (escala inteira na vertical, célula 1,86:1)
-const buf = document.createElement('canvas'); buf.width = W; buf.height = H;
+// buf: o cenário, HX × HY px por célula; screen: a saída (escala inteira na vertical, célula 1,86:1)
+const buf = document.createElement('canvas'); buf.width = W * HX; buf.height = H * HY;
 const g = buf.getContext('2d');
+g.setTransform(HX, 0, 0, HY, 0, 0); g.imageSmoothingEnabled = false;     // quem desenha em g continua pensando em células
 const screen = document.getElementById('screen');
 const sc = screen.getContext('2d');
 let K = 1, CW = 2, F = 1;        // F: px da tela por px do quadro geral do vídeo

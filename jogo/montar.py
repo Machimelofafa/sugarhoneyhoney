@@ -31,6 +31,14 @@ if musica:                        # áudio da abertura (uso pessoal): toca na ab
     tipo = {'.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.webm': 'audio/webm'}[musica[0].suffix]
     cenario['musica'] = dataurl(musica[0], tipo)
 
+hd = json.loads((at / 'hd.json').read_text(encoding='utf-8'))      # cenário com os pixels do vídeo (ferramentas/hd/cenario_hd.py)
+hd['placa'] = dataurl(at / 'placa.webp', 'image/webp'); hd['img'] = dataurl(at / 'pecas.webp', 'image/webp')
+cenario['hd'] = hd
+# do cenário antigo o jogo só usa o contorno das chamas e do jacaré (é o que machuca) e as casas dos corações
+cenario.pop('base'); cenario.pop('conv')
+cenario['layers'] = {k: cenario['layers'][k] for k in ('fire', 'croc')}
+cenario['extra'] = {k: cenario['extra'][k] for k in ('raio', 'impacto')}
+
 dados = json.dumps(cenario, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/')
 js = '\n'.join(p.read_text(encoding='utf-8') for p in sorted((aqui / 'src' / 'js').glob('[0-9]*.js')))
 html = casca.replace('__CENARIO__', dados) + "\n<script>\n(() => {\n'use strict';\n" + js + "\n})();\n</script>\n"

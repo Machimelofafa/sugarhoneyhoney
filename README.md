@@ -30,6 +30,7 @@ embutidos no arquivo.
 
 - `jogo/src/` — casca HTML e módulos JavaScript (`NN-*.js`, concatenados em ordem).
 - `jogo/atlas/`, `jogo/cenario.json` — assets extraídos do vídeo.
+- `jogo/ferramentas/hd/` — monta o cenário a partir dos quadros de `referencia/` (não precisa do vídeo).
 - `jogo/montar.py` — gera `jogo/index.html` a partir de tudo isso.
 - `jogo/ferramentas/` — scripts de extração do vídeo e testes de percurso.
 - `qa/` — relatório e capturas de teste.

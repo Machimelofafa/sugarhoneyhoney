@@ -1,5 +1,5 @@
 // ===================================================================
-// Cenário: base fixa, camadas animadas, esteiras, corações dos painéis,
+// Cenário: placa com os pixels do vídeo, água, esteiras, fogo, corações dos painéis,
 // e as peças do fim: grade que sobe e desce, alçapão, vão aberto pelo raio
 // ===================================================================
 // índices da paleta → canvas; 255 = transparente (peças sobrepostas)
@@ -14,80 +14,77 @@ function indexCanvas(idx, w, h) {
   return c;
 }
 
-const BASE = indexCanvas(unb64(A.base), W, H);
-const LAYERS = {};
-for (const name in A.layers) {
-  const L = A.layers[name];
-  LAYERS[name] = { x: L.x, y: L.y, frames: L.frames.map(f => indexCanvas(unb64(f), L.w, L.h)) };
+// ---------- placa e peças tiradas do vídeo ----------
+const PC = HD.pecas;
+let placaImg = null, pecasImg = null;
+function carregarCenario(pronto) {
+  let falta = 2; const ok = () => { if (--falta === 0) pronto(); };
+  const a = new Image(); a.onload = () => { placaImg = a; ok(); }; a.src = HD.placa;
+  const b = new Image(); b.onload = () => { pecasImg = b; ok(); }; b.src = HD.img;
 }
-const CONV = {};
-for (const name in A.conv) {
-  const c = A.conv[name], t = unb64(c.tile);
-  // faixa com o padrão repetido, um período a mais para rolar sem emenda
-  if (c.axis === 'x') {
-    const n = c.w + 2 * c.P, idx = new Uint8Array(n * c.h);
-    for (let r = 0; r < c.h; r++) for (let p = 0; p < n; p++) idx[r * n + p] = t[r * c.P + (p % c.P)];
-    CONV[name] = Object.assign({}, c, { strip: indexCanvas(idx, n, c.h) });
-  } else {
-    const n = c.h + 2 * c.P, idx = new Uint8Array(c.w * n);
-    for (let p = 0; p < n; p++) for (let col = 0; col < c.w; col++) idx[p * c.w + col] = t[col * c.P + (p % c.P)];
-    CONV[name] = Object.assign({}, c, { strip: indexCanvas(idx, c.w, n) });
-  }
+// desenha uma peça no lugar dela, deslocada (dx, dy) células
+function drawPeca(nome, dx, dy) {
+  const p = PC[nome];
+  g.drawImage(pecasImg, p.sx, p.sy, p.sw, p.sh, p.x + (dx || 0), p.y + (dy || 0), p.w, p.h);
 }
-function drawConv(c, step) {
-  const shift = ((step * c.step) % c.P + c.P) % c.P;
-  g.save(); g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip();
-  if (c.axis === 'x') g.drawImage(c.strip, c.x + shift - c.P, c.y);
-  else g.drawImage(c.strip, c.x, c.y + shift - c.P);
+// esteira: o ladrilho (uma seta) repetido no trilho, andando como no vídeo
+function drawEsteira(c, nome, step) {
+  const p = PC['ladrilho.' + nome], P = c.P, desl = ((Math.round(step * c.passo * P) + c.fase) % P + P) % P;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  g.beginPath(); g.rect(c.x, c.y, c.w, c.h); g.clip();
+  if (c.eixo === 'x') for (let x = c.x + desl - P; x < c.x + c.w; x += P) g.drawImage(pecasImg, p.sx, p.sy, p.sw, p.sh, x, c.y, p.sw, p.sh);
+  else for (let y = c.y + desl - P; y < c.y + c.h; y += P) g.drawImage(pecasImg, p.sx, p.sy, p.sw, p.sh, c.x, y, p.sw, p.sh);
   g.restore();
 }
-function drawLayer(name, k) { const L = LAYERS[name]; g.drawImage(L.frames[k % L.frames.length], L.x, L.y); }
+// a parte inclinada da esteira da direita: a mesma seta descida em diagonal
+function drawTrilho(step) {
+  const s = HD.seta, f = ((step * s.passo) % 1 + 1) % 1;
+  g.save(); g.beginPath(); HD.trilho.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.clip();
+  for (let k = -3; k <= 1; k++) drawPeca('seta', (k + f) * s.dx, (k + f) * s.dy);
+  g.restore();
+}
+// o rio: faixas de dois azuis que sobem por trás da placa (que é vazada na água); no alto, mais longe, são estreitas
+const AGUA = [{ x: 94, y: 88, w: 41, h: 60, faixa: 34 }, { x: 127, y: 130, w: 43, h: 84, faixa: 68 }];
+function drawAgua(step) {
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  for (const a of AGUA) {
+    const x = a.x * HX, y0 = a.y * HY, w = a.w * HX, h = a.h * HY, P = 2 * a.faixa;
+    g.fillStyle = HD.agua.escuro; g.fillRect(x, y0, w, h);
+    g.beginPath(); g.rect(x, y0, w, h); g.save(); g.clip();
+    g.fillStyle = HD.agua.claro;
+    for (let y = y0 - Math.round((step % 12) * P / 12); y < y0 + h; y += P) g.fillRect(x, y, w, a.faixa);
+    g.restore();
+  }
+  g.restore();
+}
 // fosso: cada chama (FOGO.slots, em 40-fase.js) desenha as colunas dela tiradas do passo do vídeo que lhe cabe agora
 function drawFogo(t) {
-  const L = LAYERS.fire, col = quadrosPorColuna(t);
-  g.drawImage(L.frames[FOGO.slots[2].apagado[0]], L.x, L.y);
-  for (let c0 = 0; c0 < col.length;) {               // uma faixa por trecho de colunas no mesmo passo
-    let c1 = c0; while (c1 + 1 < col.length && col[c1 + 1] === col[c0]) c1++;
-    if (col[c0] >= 0) { const f = L.frames[col[c0]]; g.drawImage(f, c0, 0, c1 - c0 + 1, f.height, L.x + c0, L.y, c1 - c0 + 1, f.height); }
+  const L = A.layers.fire, col = quadrosPorColuna(t), fat = afinaFogo(col);
+  drawPeca('laje', Math.round(lajeMeio(t)) - 43, 0);
+  for (let c0 = 0; c0 < col.length;) {               // uma faixa por trecho de colunas no mesmo passo e na mesma altura
+    let c1 = c0; while (c1 + 1 < col.length && col[c1 + 1] === col[c0] && fat[c1 + 1] === fat[c0]) c1++;
+    if (col[c0] >= 0) {
+      const p = PC['fogo.' + col[c0]], n = c1 - c0 + 1, pe = FOGO.y - L.y, f = fat[c0];
+      g.drawImage(pecasImg, p.sx + c0 * HX, p.sy, n * HX, pe * HY, L.x + c0, FOGO.y - pe * f, n, pe * f);
+    }
     c0 = c1 + 1;
   }
 }
-
-// ---------- grade e alçapão (plano 1495-1716 do vídeo) ----------
-const GR = EXTRA.grade, AL = EXTRA.alcapao;
-const GRADE_FUNDO = indexCanvas(unb64(GR.fundo), GR.w, GR.h);      // a parede entre os postes, sem a grade
-const GRADE_IMG = indexCanvas(unb64(GR.grade), GR.w, GR.h);        // a grade toda embaixo (255 = vazado)
-const ALC_IMG = AL.estados.map(s => indexCanvas(unb64(s), AL.w, AL.h));   // fechado, abrindo, aberto
-const ALC_BAIXO = indexCanvas(unb64(AL.baixo.fechado), AL.w, AL.baixo.h); // tapa as abas penduradas da base
+// fora da fase (abertura e fim) o fogo e a laje seguem os 12 passos do vídeo, sem precisar deixar passagem
+const LAJE_VIDEO = [93, 99, 91, 78, 67, 56, 49, 43, 41, 34, 30, 26];
+function drawFogoVideo(step) {
+  const k = step % 12;
+  drawPeca('laje', LAJE_VIDEO[k] - 43, 0); drawPeca('fogo.' + k);
+}
 // a grade desce dy linhas da posição de cima (dy = 0: embaixo, encostada no teto; negativo: erguida)
-function drawGrade(dy) {
-  g.drawImage(GRADE_FUNDO, GR.x, GR.y);
-  g.save(); g.beginPath(); g.rect(GR.x, GR.y, GR.w, GR.h); g.clip();
-  g.drawImage(GRADE_IMG, GR.x, GR.y + Math.round(dy));
-  g.restore();
-}
-function drawAlcapao(k) {
-  if (k < 2) g.drawImage(ALC_BAIXO, AL.x, AL.baixo.y);
-  g.drawImage(ALC_IMG[k], AL.x, AL.y);
-}
+const drawGrade = dy => drawPeca('grade', 0, Math.round(dy));
+const drawAlcapao = k => { if (k) drawPeca(k === 1 ? 'alcapao.abrindo' : 'alcapao.aberto'); };     // fechado é a própria placa
+const JACARE = ['deitado', 'boca', 'pe', 'pe', 'boca'];
 
-// ---------- o vão que o raio abre no teto, entre a moça e o herói ----------
-// beiradas em degraus como no plano do abraço: as faces quebradas do tampo (cinza-arroxeado, como os tampos do
-// plano) e o escuro do fundo; a rachadura desce do tampo pela frente do teto
-const DEGRAUS = [0, 0, 1, 1, 1, 2, 2, 1, 1, 0, 0, 1, 2, 2, 2, 1];
-function drawVao(v, abre) {
-  const fundo = 104, mostra = Math.min(1, abre) * (fundo - 55);
-  for (let r = 55; r <= fundo; r++) {
-    const k = r - 55;
-    if (k > mostra) break;
-    const l = v.x0 + DEGRAUS[(k >> 1) % DEGRAUS.length], d = v.x1 - DEGRAUS[((k >> 1) + 5) % DEGRAUS.length];
-    for (let x = l; x <= d; x++) R(g, x, r, 1, 1, PAL[r <= 57 ? 3 : 0]);
-    if (r >= 58) {
-      const face = r <= 72 ? 12 : 1;                       // faces quebradas: claras no tampo, escuras na frente
-      R(g, l, r, 1, 1, PAL[face]); R(g, d, r, 1, 1, PAL[face]);
-      if (r <= 72) { R(g, l + 1, r, 1, 1, PAL[6]); R(g, d - 1, r, 1, 1, PAL[6]); }
-    }
-  }
+// ---------- o vão que o raio abre no teto, entre a moça e o herói (a peça vem do plano dela na beira) ----------
+function drawVao(abre) {
+  const p = PC.vao, n = Math.max(1, Math.round(Math.min(1, abre) * p.h));            // a rachadura desce do tampo
+  g.drawImage(pecasImg, p.sx, p.sy, p.sw, n * HY, p.x, p.y, p.w, n);
 }
 // o raio (quadro 1803) e o estouro do golpe (quadro 576), na grade do cenário
 const RAIO_IMG = indexCanvas(unb64(EXTRA.raio.px), EXTRA.raio.w, EXTRA.raio.h);
@@ -100,8 +97,7 @@ function drawImpacto(x, y, esc) {
 
 // ---------- corações dos painéis ----------
 function drawHearts(side, n) {
-  const panel = A.hearts[side];
-  for (let k = n; k < 4; k++) for (const [x, y] of panel[k].cells) R(g, x, y, 1, 1, PAL[panel[k].empty]);
+  for (let k = 0; k < n; k++) drawPeca('coracao.' + (side ? 'd' : 'e') + k);          // a placa tem as casas vazias
 }
 function slotCenter(side, k) {
   const cells = A.hearts[side][k].cells;
@@ -144,13 +140,13 @@ function drawBigHeart(cx, cy, size, crack) {
 // cenário completo de um quadro (sem atores)
 function drawLevel() {
   const step = Math.floor(frame / STEP_FRAMES);
-  g.drawImage(BASE, 0, 0);
-  drawLayer('scaf', 3);                    // postes e moldura do alto; a grade e o alçapão vão por cima
-  drawGrade(gradeDy());
+  drawAgua(step);
+  g.drawImage(placaImg, 0, 0, W, H);
   drawAlcapao(alcapaoQuadro());
-  drawLayer('ramp', step);
-  drawFogo(playFrames);
-  for (const name in CONV) drawConv(CONV[name], step);
-  g.drawImage(LAYERS.croc.frames[crocFrame()], LAYERS.croc.x, LAYERS.croc.y);
-  if (vao.abre > 0) drawVao(VAO, vao.abre);
+  drawGrade(gradeDy());
+  for (const nome in HD.esteiras) drawEsteira(HD.esteiras[nome], nome, step);
+  drawTrilho(step);
+  if (state === 'play' || state === 'over') drawFogo(playFrames); else drawFogoVideo(step);
+  drawPeca('jacare.' + JACARE[crocFrame()]);
+  if (vao.abre > 0) drawVao(vao.abre);
 }

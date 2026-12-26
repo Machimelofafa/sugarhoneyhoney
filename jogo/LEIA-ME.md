@@ -25,9 +25,11 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   `65-montagem` planos fechados e créditos · `70-logica` passo · `75-quadros` que pose cada ator mostra, HUD ·
   `80-telas` título, fim · `85-saida` escala, filtro de TV, texto · `90-entrada` teclado/toque · `99-main` laço e
   ganchos de teste.
-- `cenario.json` — cenário extraído do vídeo (170×238 células, 31 cores, camadas animadas).
-  `ferramentas/reparo_cenario.py` refez o píer (tinha um fantasma do herói), o chão cinza do jacaré (virara verde) e
-  os ladrilhos das esteiras (setas borradas) a partir de quadros limpos do vídeo.
+- Cenário na tela: `atlas/placa.webp` (o cenário parado, com a água vazada), `atlas/pecas.webp` e `atlas/hd.json` (fogo, laje,
+  jacaré, grade, alçapão, corações, setas, vão). São pixels do próprio vídeo, tirados só dos quadros de `referencia/` por
+  `ferramentas/hd/cenario_hd.py`; não precisa do vídeo. `alinhamento.json` leva cada quadro das folhas para a visão geral.
+- `cenario.json` — o cenário antigo (170×238 células, 31 cores). O jogo só usa dele o contorno das chamas e do jacaré, que é o
+  que machuca, e as casas dos corações; o gerador usa a animação do fogo para os passos que não têm quadro em `referencia/`.
 - `atlas/` — gerado por `ferramentas/video/` (ver o LEIA-ME de lá): `atlas.png/json` (atores), `olhos.png/json`
   (título), `extra.json` (grade, alçapão, raio, estouro), `closes.png/json` (planos fechados), `logo.jpg/json`,
   `creditos.json`, `musica.m4a` (o áudio da abertura, formato 140 do YouTube; uso pessoal). A música toca pelo WebAudio:

@@ -51,6 +51,6 @@ function start(data) {
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ crt, muted }));
-carregarAtlas(() => {
+carregarCenario(() => carregarAtlas(() => {
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
-});
+}));
