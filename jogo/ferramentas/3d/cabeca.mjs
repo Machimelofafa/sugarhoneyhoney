@@ -4,22 +4,24 @@ import { Grupo, esfera, elipse, caixa, cone, toro, cor, mixCor, rampa, ruido, cl
 export const EXPR = {
   neutro: { ab: 0.0002, la: 0.0212, sor: 0.0024, sob: 0.001 },
   sorriso: { ab: 0.0105, la: 0.0315, sor: 0.0095, sob: 0.0025, dentes: 1 },
-  grito: { ab: 0.024, la: 0.0205, sor: -0.002, sob: 0.006, dentes: 1 },
+  riso: { ab: 0.0095, la: 0.0275, sor: 0.0088, sob: 0.0025, pintada: 1 },            // sorriso da moça: lábios em relevo, dentes e contorno pintados na textura
+  grito: { ab: 0.021, la: 0.0205, sor: -0.002, sob: 0.006, dentes: 1 },
   esforco: { ab: 0.0065, la: 0.028, sor: -0.003, sob: -0.004, dentes: 1, cerra: 1 },
   bravo: { ab: 0.0006, la: 0.0245, sor: -0.004, sob: -0.0055 },
 };
+export const expressao = (h, e) => EXPR[h.fem && e === 'sorriso' ? 'riso' : e];
 export function cabeca(h, expr, base) {
-  const { ab, la, sor, sob, dentes, cerra } = EXPR[expr], F = h.fem ? 1 : 0, by = base[1], bz = base[2];
+  const { ab, la, sor, sob, dentes, cerra, pintada } = expressao(h, expr), F = h.fem ? 1 : 0, fechada = pintada || ab < 0.003, by = base[1], bz = base[2];
   const T = a => [a[0], a[1] + by, a[2] + bz];
   const el = (c, r, rot) => elipse(T(c), r, rot), es = (c, r) => esfera(T(c), r), co = (a, b, r1, r2, ach) => cone(T(a), T(b), r1, r2, ach);
-  const O = 'cabeca', q = ab * 0.85;                              // q: quanto o queixo desce
+  const O = 'cabeca', q = ab * (pintada ? 0.3 : 0.85);                              // q: quanto o queixo desce
   const by0 = F ? -0.0625 : -0.0645, bz0 = F ? 0.0855 : 0.0885;   // altura e frente da boca
   const olho = h.olho, r = h.rOlho;
   const pele = new Grupo({ nome: 'pele', k: 0.018, mat: 1 });
   pele.mais(el([0, 0.034, -0.012], [0.0755, 0.088, 0.093]), O)
     .mais(el([0, -0.022, 0.018], [F ? 0.0565 : 0.0635, F ? 0.086 : 0.082, F ? 0.07 : 0.071]), O, 0.03)
-    .par(co([F ? 0.043 : 0.0555, F ? -0.038 : -0.05, F ? 0.004 : -0.002], [F ? 0.013 : 0.022, (F ? -0.0945 : -0.104) - q, F ? 0.061 : 0.062], F ? 0.0155 : 0.0185, F ? 0.0165 : 0.018), O, F ? 0.04 : 0.032)     // mandíbula
-    .mais(el([0, (F ? -0.104 : -0.109) - q, F ? 0.072 : 0.0765], [F ? 0.0135 : 0.0215, F ? 0.0115 : 0.0125, 0.0125]), O, F ? 0.03 : 0.028)                                             // queixo
+    .par(co([F ? 0.043 : 0.0555, F ? -0.038 : -0.05, F ? 0.004 : -0.002], [F ? 0.013 : 0.022, (F ? -0.0905 : -0.104) - q, F ? 0.061 : 0.062], F ? 0.0155 : 0.0185, F ? 0.0165 : 0.018), O, F ? 0.04 : 0.032)     // mandíbula
+    .mais(el([0, (F ? -0.0985 : -0.109) - q, F ? 0.072 : 0.0765], [F ? 0.0135 : 0.0215, F ? 0.0115 : 0.0125, 0.0125]), O, F ? 0.03 : 0.028)                                             // queixo
     .par(el([F ? 0.0385 : 0.041, F ? -0.019 : -0.014, 0.053], [0.024, F ? 0.023 : 0.018, 0.0245]), O, 0.022)                                                                        // maçãs do rosto
     .par(co([0.048, 0.031 + sob * 0.3, 0.062], [0.012, 0.0265 + sob * 0.5, 0.082], F ? 0.0065 : 0.0095, F ? 0.0065 : 0.0095), O, 0.016)      // arco das sobrancelhas
     .menosPar(es([olho[0], olho[1] - 0.001, olho[2] + r * 1.75], r * 1.02), 0.014)                                                             // órbitas
@@ -30,7 +32,7 @@ export function cabeca(h, expr, base) {
     .menosPar(el([0.0052, F ? -0.0352 : -0.0402, 0.0985], [0.0028, 0.0028, 0.0045], [30, 0, 0]), 0.002)
     .mais(el([0, by0 - 0.004 - q * 0.4, 0.066], [F ? 0.029 : 0.03, 0.025 + q * 0.5, F ? 0.0235 : 0.0225]), O, 0.02);                                                   // em volta da boca
   // lábios
-  const L = F ? 0.94 : 0.62, canto = [la, by0 + sor], labio = new Grupo({ nome: 'labio', k: 0.0045, mat: ab < 0.003 ? 1 : 5 });
+  const L = F ? 0.94 : 0.62, canto = [la, by0 + sor], labio = new Grupo({ nome: 'labio', k: 0.0045, mat: fechada ? 1 : 5 });
   const cima = by0 + ab * 0.42 + (F ? 0.0027 : 0.0021) * L, baixo = by0 - ab * 0.95 - (F ? 0.0033 : 0.0026) * L;
   // a frente do rosto na altura da boca; os lábios são cordões que seguem essa curva, com arco de cupido em cima
   const frente = x => 0.0665 + (bz0 - 0.0615) * Math.sqrt(Math.max(0.06, 1 - (x / (F ? 0.036 : 0.038)) ** 2)), NL = 7;
@@ -41,7 +43,7 @@ export function cabeca(h, expr, base) {
     labio.par(co(pc(a), pc(b), rc(a), rc(b)), O, 0.0035).par(co(pb(a), pb(b), rb(a), rb(b)), O, 0.0035);
   }
   const boca = el([0, (cima + baixo) / 2 + sor * 0.35, bz0 - 0.006], [la * 0.95, Math.max(0.0007, (cima - baixo) / 2 - 0.0026 * L), 0.022]);
-  if (ab < 0.003) { /* fechada: linha pintada */ } else if (sor > 0.004) {                                              // sorriso: a fenda sobe nos cantos
+  if (fechada) { /* fechada: linha pintada */ } else if (sor > 0.004) {                                              // sorriso: a fenda sobe nos cantos
     pele.menos({ ...boca, f: (x, y, z) => boca.f(x, y - (x / la) ** 2 * sor * 0.75, z) }, 0.0015);
     labio.menos({ ...boca, f: (x, y, z) => boca.f(x, y - (x / la) ** 2 * sor * 0.75, z) }, 0.0015);
   } else { pele.menos(boca, 0.0008); labio.menos(boca, 0.0008); }
@@ -73,13 +75,13 @@ export function cabeca(h, expr, base) {
     if (Y > -0.047 && Y < -0.028) c = mixCor(c, escuro, 0.85 * rampa(0.0046 - Math.hypot(X - 0.0052, Y + (F ? 0.0352 : 0.0402), (Z - 0.0985) * 0.6), 0, 0.0022));
     if (Z > 0.045 && Y < -0.035 && Y > -0.11) {
       const dentro = boca.f(x, sor > 0.004 ? y - (x / la) ** 2 * sor * 0.75 : y, z);
-      if (Z < bz0 + 0.004 && dentro < 0.0006 && ab > 0.003) c = mixCor(c, cor('#3a0a10', 0.6), 1);
+      if (Z < bz0 + 0.004 && dentro < 0.0006 && !fechada) c = mixCor(c, cor('#3a0a10', 0.6), 1);
     }
     c = mixCor(c, cor(h.sombra, 0.6), h.sombraF * rampa(0.021 - Math.hypot(X - olho[0], (Y - olho[1] - 0.006) * 1.3, 0), 0, 0.013) * rampa(Z, 0.04, 0.06));
     return c;
   };
   pele.cor = corPele;
-  labio.cor = ab < 0.003 ? (x, y, z) => corPele(x, y, z) : (x, y, z) => { const dd = boca.f(x, sor > 0.004 ? y - (x / la) ** 2 * sor * 0.75 : y, z); return mixCor(mixCor(corLab, tomPele, F ? 0 : 0.25), escuro, 0.75 * rampa(0.0006 - dd, 0, 0.0012)); };
+  labio.cor = fechada ? (x, y, z) => corPele(x, y, z) : (x, y, z) => { const dd = boca.f(x, sor > 0.004 ? y - (x / la) ** 2 * sor * 0.75 : y, z); return mixCor(mixCor(corLab, tomPele, F ? 0 : 0.25), escuro, 0.75 * rampa(0.0006 - dd, 0, 0.0012)); };
   const abertura = elipse(T([oc[0], oc[1] - 0.0006, oc[2] + r]), [ax, ay, r * 0.95], [0, 14, incl]);
   palp.cor = (x, y, z) => {
     const X = Math.abs(x), Y = y - by, d = abertura.f(X, y, z); let c = mixCor(corPele(x, y, z), cor(h.sombra, 0.5), h.sombraF * rampa(Y - olho[1], 0, 0.004));
@@ -135,18 +137,18 @@ export const cabeloCurto = (c1, c2, o2) => o => {
 // contínuas (cabelo e franja) com mechas largas; os fios e a faixa de brilho são pintados no material.
 const curva = (pts, t) => { const u = clamp(t, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(u)), f = u - i, P = k => pts[clamp(k, 0, pts.length - 1)], a = P(i - 1), b = P(i), c = P(i + 1), d = P(i + 2); return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f)); };
 export function chanel(h, base, ossos, c1, c2) {
-  const A = cor(c1, 0.8), B = cor(c2, 0.8), osso = () => ({ cabeca: 1 }), casca = (perfil, a0, a1, nm, fundo, res) => {
+  const A = cor(c1, 0.8), B = cor(c2, 0.8), osso = () => ({ cabeca: 1 }), casca = (perfil, a0, a1, nm, fundo, res, rec = 1) => {
     const mecha = (a, s) => { const w = a * nm + 0.7 * Math.sin(a * 2.3 + 1) + 0.45 * Math.sin(a * 5.1) + s * s * 0.55 * Math.sin(a * 1.5 + 0.4), i = Math.floor(w), f = w - i; return { f, i, h: Math.pow(Math.sin(f * Math.PI), 0.55), r: Math.abs(Math.sin(i * 12.9898) * 43758.5) % 1 }; };
     const f = (u, v) => {
       const a = a0 + (a1 - a0) * u, s = v < 0.8 ? v / 0.8 : 1 - (v - 0.8) / 0.2 * 0.55, dentro = v > 0.8 ? rampa(v, 0.8, 0.9) : 0, m = mecha(a, s), p = curva(perfil, s), q = rampa(s, 0.12, 0.6);
-      const borda = Math.min(rampa(u, 0, 0.03), rampa(1 - u, 0, 0.03)), R = p[0] + 0.0062 * q * (m.h - 0.6) - dentro * 0.011 - (1 - borda) * 0.007 * q, y = p[1] - rampa(s, 0.7, 1) * (0.007 * (m.r - 0.5) + 0.004 * (1 - m.h)) + fundo(a) * rampa(s, 0.45, 1);
+      const borda = Math.min(rampa(u, 0, 0.03), rampa(1 - u, 0, 0.03)), R = p[0] + 0.0062 * q * (m.h - 0.6) - dentro * 0.011 - (1 - borda) * 0.007 * q, y = p[1] - rampa(s, 0.7, 1) * (0.007 * (m.r - 0.5) + 0.004 * (1 - m.h)) * rec + fundo(a) * rampa(s, 0.45, 1);
       return [Math.sin(a) * R * (1 + 0.05 * q), y + base[1], Math.cos(a) * R * 0.98 - 0.014 + base[2] + 0.004 * q * rampa(Math.cos(a), 0, 1)];
     };
     return grade(res, 44, f, (u, v) => { const a = a0 + (a1 - a0) * u, s = Math.min(1, v / 0.8), m = mecha(a, s); return mixCor(mixCor(A, B, 0.25 + 0.55 * m.r + 0.2 * m.h), A, v > 0.82 ? 0.9 : 0.35 * rampa(s, 0.7, 1)); }, osso, ossos, true, 2,
       (u, v) => { const s = Math.min(1, v / 0.8), m = mecha(a0 + (a1 - a0) * u, s); return [v > 0.84 ? 0.5 : rampa(0.36 - m.h, 0, 0.3) * rampa(s, 0.3, 0.55) * 0.75, 0]; });
   };
   const lado = casca([[0, 0.15], [0.046, 0.1455], [0.082, 0.122], [0.1015, 0.082], [0.109, 0.034], [0.1135, -0.014], [0.1165, -0.052], [0.112, -0.078], [0.1, -0.091]], 0.7, Math.PI * 2 - 0.7, 3.1, a => -0.004 * Math.cos(a), 260);
-  const franja = casca([[0, 0.1525], [0.046, 0.149], [0.084, 0.126], [0.1045, 0.092], [0.112, 0.068], [0.1125, 0.052], [0.1095, 0.044]], -0.98, 0.98, 4.6, a => -0.05 * (Math.abs(a) / 0.98) ** 5, 110);
+  const franja = casca([[0, 0.1525], [0.046, 0.149], [0.084, 0.126], [0.1045, 0.092], [0.112, 0.068], [0.1125, 0.052], [0.1095, 0.044]], -0.98, 0.98, 4.6, a => -0.05 * (Math.abs(a) / 0.98) ** 5, 110, 0.3);
   return [lado, franja];
 }
 // globo ocular com íris raiada, pupila e brilho; o osso do olho gira com o olhar

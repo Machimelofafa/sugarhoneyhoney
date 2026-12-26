@@ -1,6 +1,6 @@
 // Corpos: herói (camiseta amarela, calça verde-azulada, tênis vermelho), vilão (sem camisa, calça oliva), moça (vestido rosa) e o jacaré.
 import { Grupo, esfera, elipse, caixa, cone, toro, cor, mixCor, rampa, ruido, clamp, malhar, juntar, grade } from './sdf.mjs';
-import { EXPR, cabeca, cabeloCurto, chanel, globo, pisca } from './cabeca.mjs';
+import { expressao, cabeca, cabeloCurto, chanel, globo, pisca } from './cabeca.mjs';
 
 export const FICHA = {
   hero: { fem: 0, expr: ['neutro', 'esforco', 'sorriso'], base: [0, 1.665, 0.012], pele: '#dba07c', blush: '#c4694c', labio: '#a85a4c', sombra: '#8a5a4c', sombraF: 0.2, barba: 0.12, iris: '#5b3a22', iris2: '#2c1a10', olho: [0.0315, 0.0085, 0.0625], rOlho: 0.0148, abre: 0.0057, orelha: 1, pescoco: 0.053, cabelo: cabeloCurto('#1c0a07', '#5a2f1c', { topo: 0.026, entrada: 0.017, testa: 0.064, cost: 0.014 }), ombro: 0.183, forte: 0 },
@@ -198,7 +198,7 @@ export async function pessoa(id) {
     const gs = cabeca(h, e, bb), gola = bb[1] - 0.215;
     cabecas[e] = await malhar(gs, { min: [-0.115, gola - 0.02, -0.14 + bb[2]], max: [0.115, bb[1] + 0.165, 0.14 + bb[2]], vox: 0.0026, alvo: 0.3, erro: 0.00035, junta: 0.0012, fora: (x, yy) => yy < gola, sigma: 0.02, eps: 0.0008, cav: 0.0032 }, ossos);
   }
-  return { ossos: E.ossos, corpo: juntar(partes), cabecas, rosto: { fem: F, base: h.base, olho: h.olho, r: h.rOlho, abre: h.abre, expr: Object.fromEntries(h.expr.map(e => [e, EXPR[e]])), labio: h.labio, pele: h.pele } };
+  return { ossos: E.ossos, corpo: juntar(partes), cabecas, rosto: { fem: F, base: h.base, olho: h.olho, r: h.rOlho, abre: h.abre, expr: Object.fromEntries(h.expr.map(e => [e, expressao(h, e)])), labio: h.labio, pele: h.pele } };
 }
 
 // ---------- jacaré (1 unidade = 1 unidade do cenário; focinho para -x, dobradiça da boca na origem) ----------

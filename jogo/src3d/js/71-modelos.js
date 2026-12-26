@@ -80,13 +80,13 @@ function pintarRosto(R, ex, nome) {
   };
   const mancha = (g, pts, cor, alfa) => { g.globalAlpha = alfa; g.fillStyle = cor; g.beginPath(); pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; i ? g.quadraticCurveTo(p[0], p[1], m[0], m[1]) : g.moveTo(m[0], m[1]); }); const p = pts[0], q = pts[1]; g.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); g.fill(); g.globalAlpha = 1; };
   const doisLados = f => { for (const s of [1, -1]) f((pts) => pts.map(p => [p[0] * s, p[1]]), s); };
-  const { ab, la, sor, sob } = ex, by = F ? -0.0625 : -0.0645, [ox, oy] = R.olho, r = R.r, a = R.abre, q = ab * 0.85;
+  const { ab, la, sor, sob } = ex, by = F ? -0.0625 : -0.0645, [ox, oy] = R.olho, r = R.r, a = R.abre, q = ab * (ex.pintada ? 0.3 : 0.85);
   const luz = F ? '#ffd9b8' : '#f3c096', quente = F ? '#ef8f7c' : '#cf7a5c', somb = F ? '#c57f74' : '#a8654e';
   const f = faz(g => {
     // manchas chapadas de luz e de cor, como o vídeo fazia
     mancha(g, [[-0.026, 0.05], [0.004, 0.055], [0.024, 0.047], [0.012, 0.036], [-0.02, 0.037]], luz, 0.6);
     mancha(g, [[-0.0035, 0.018], [0.0035, 0.018], [0.0042, -0.02], [0, -0.0255], [-0.0042, -0.02]], luz, F ? 0.4 : 0.7);
-    mancha(g, [[-0.009, F ? -0.098 : -0.1], [0.009, F ? -0.098 : -0.1], [0.007, F ? -0.108 : -0.112], [-0.007, F ? -0.108 : -0.112]].map(p => [p[0], p[1] - q]), luz, 0.5);
+    mancha(g, [[-0.009, F ? -0.094 : -0.1], [0.009, F ? -0.094 : -0.1], [0.007, F ? -0.102 : -0.112], [-0.007, F ? -0.102 : -0.112]].map(p => [p[0], p[1] - q]), luz, 0.5);
     doisLados(m => {
       mancha(g, m(F ? [[0.028, -0.012], [0.045, -0.006], [0.052, -0.016], [0.046, -0.031], [0.032, -0.03]] : [[0.03, -0.018], [0.048, -0.012], [0.053, -0.024], [0.044, -0.034], [0.033, -0.031]]), quente, F ? 0.34 : 0.24);
       mancha(g, m([[0.026, -0.009], [0.042, -0.003], [0.047, -0.008], [0.036, -0.0155]]), luz, F ? 0.7 : 0.5);
@@ -121,10 +121,27 @@ function pintarRosto(R, ex, nome) {
       g.bezierCurveTo(la * 0.72, by - hb * 0.62, la * 0.42, by - hb, 0, by - hb); g.bezierCurveTo(-la * 0.42, by - hb, -la * 0.72, by - hb * 0.62, -la, c0); g.fill(); g.globalAlpha = 1;
       if (F) { mancha(g, [[-la * 0.9, c0 - 0.0002], [-0.006, by + hc * 0.35], [0, by + 0.001], [0.006, by + hc * 0.35], [la * 0.9, c0 - 0.0002], [0, by - 0.0012]], '#8c0820', 0.75); }
     }
+    if (F && ab > 0.003 && !ex.pintada) {                          // boca aberta: o batom ganha borda lisa por cima da malha
+      const cima = by + ab * 0.42 + 0.0025, baixo = by - ab * 0.95 - 0.0031, hT = cima + 0.0052, hB = baixo - 0.0052, lx = la + 0.0024, m = (hT + hB) / 2 + 0.002;
+      g.fillStyle = '#c8102f'; g.beginPath(); g.moveTo(-lx, m); g.bezierCurveTo(-lx, m + 0.0075, -0.0085, hT + 0.0008, -0.0042, hT); g.quadraticCurveTo(-0.0015, hT - 0.0003, 0, hT - 0.0014); g.quadraticCurveTo(0.0015, hT - 0.0003, 0.0042, hT); g.bezierCurveTo(0.0085, hT + 0.0008, lx, m + 0.0075, lx, m);
+      g.bezierCurveTo(lx, m - 0.0105, lx * 0.6, hB, 0, hB); g.bezierCurveTo(-lx * 0.6, hB, -lx, m - 0.0105, -lx, m); g.ellipse(0, (cima + baixo) / 2 + sor * 0.35, la * 0.95 + 0.0003, (cima - baixo) / 2 - 0.0022, 0, 0, Math.PI * 2); g.fill('evenodd');
+      g.beginPath(); g.moveTo(-lx, m); g.bezierCurveTo(-lx, m + 0.0075, -0.0085, hT + 0.0008, -0.0042, hT); g.quadraticCurveTo(-0.0015, hT - 0.0003, 0, hT - 0.0014); g.quadraticCurveTo(0.0015, hT - 0.0003, 0.0042, hT); g.bezierCurveTo(0.0085, hT + 0.0008, lx, m + 0.0075, lx, m); g.bezierCurveTo(lx, m - 0.0105, lx * 0.6, hB, 0, hB); g.bezierCurveTo(-lx * 0.6, hB, -lx, m - 0.0105, -lx, m); g.strokeStyle = '#4a0612'; g.lineWidth = 0.0006; g.stroke();
+    }
+    if (ex.pintada) {                                              // sorriso aberto: batom, dentes de cima, língua
+      const yc = by + sor, yT = by + ab * 0.42 - 0.0002, yB = by - ab * 0.95 + 0.0012, hT = yT + 0.0062, hB = yB - 0.0074, lx = la * 0.9;
+      const boca = () => { g.beginPath(); g.moveTo(-lx, yc - 0.0004); g.bezierCurveTo(-lx * 0.62, yT + 0.0006, -lx * 0.3, yT, 0, yT - 0.0003); g.bezierCurveTo(lx * 0.3, yT, lx * 0.62, yT + 0.0006, lx, yc - 0.0004); g.bezierCurveTo(lx * 0.8, yB + 0.0052, lx * 0.46, yB, 0, yB); g.bezierCurveTo(-lx * 0.46, yB, -lx * 0.8, yB + 0.0052, -lx, yc - 0.0004); g.closePath(); };
+      g.fillStyle = '#c8102f'; g.beginPath(); g.moveTo(-la, yc + 0.0003); g.bezierCurveTo(-la * 0.66, hT - 0.0012, -0.0075, hT + 0.0008, -0.0038, hT); g.quadraticCurveTo(-0.0015, hT - 0.0003, 0, hT - 0.0017); g.quadraticCurveTo(0.0015, hT - 0.0003, 0.0038, hT); g.bezierCurveTo(0.0075, hT + 0.0008, la * 0.66, hT - 0.0012, la, yc + 0.0003);
+      g.bezierCurveTo(la * 0.84, hB + 0.0068, la * 0.5, hB, 0, hB); g.bezierCurveTo(-la * 0.5, hB, -la * 0.84, hB + 0.0068, -la, yc + 0.0003); g.fill();
+      g.save(); boca(); g.clip(); g.fillStyle = '#3d0812'; g.fillRect(-0.05, by - 0.05, 0.1, 0.1); mancha(g, [[-0.013, yB + 0.0012], [-0.006, yB + 0.0042], [0.006, yB + 0.0042], [0.013, yB + 0.0012], [0, yB - 0.004]], '#c4485a', 1);
+      g.fillStyle = '#f6efe4'; g.beginPath(); g.moveTo(-lx * 0.93, yc + 0.002); g.bezierCurveTo(-lx * 0.7, yT - 0.0066, -lx * 0.35, yT - 0.0084, 0, yT - 0.0086); g.bezierCurveTo(lx * 0.35, yT - 0.0084, lx * 0.7, yT - 0.0066, lx * 0.93, yc + 0.002); g.lineTo(lx, yc + 0.01); g.lineTo(-lx, yc + 0.01); g.fill();
+      for (const x of [0, 0.0056, 0.0104, 0.0146, 0.018]) for (const k of x ? [1, -1] : [1]) risco(g, [[x * k, yT + 0.003], [x * k * 0.99, yT - 0.0085]], 0.0005, '#8a6a62', 0.5);
+      mancha(g, [[-lx, yc + 0.001], [-0.008, yT + 0.0012], [0.008, yT + 0.0012], [lx, yc + 0.001], [0.008, yT - 0.0018], [-0.008, yT - 0.0018]], '#a08890', 0.45); g.restore();
+      boca(); g.strokeStyle = '#2a0509'; g.lineWidth = 0.0009; g.stroke(); mancha(g, [[-0.007, yB - 0.002], [0.002, yB - 0.0024], [0.001, yB - 0.0042], [-0.006, yB - 0.0038]], '#ff8f9e', 0.85);
+    }
     // boca: linha entre os lábios, sombra embaixo e brilho do batom
     if (ab < 0.003) { risco(g, [[-la * 1.02, by + sor + 0.0004], [-la * 0.5, by - 0.0002], [-0.004, by + 0.0009], [0, by + 0.0001], [0.004, by + 0.0009], [la * 0.5, by - 0.0002], [la * 1.02, by + sor + 0.0004]], F ? 0.0014 : 0.0018, '#2a0509', 1, [0.5, 0.5]); }
-    risco(g, [[-0.011, by - ab - (F ? 0.0125 : 0.0115)], [0, by - ab - (F ? 0.0142 : 0.013)], [0.011, by - ab - (F ? 0.0125 : 0.0115)]], F ? 0.0015 : 0.0021, nanq, F ? 0.45 : 0.7);
-    if (F) { mancha(g, [[0.0012, by - ab - 0.0034], [0.0088, by - ab - 0.003], [0.008, by - ab - 0.0052], [0.0022, by - ab - 0.0056]], '#ff8f9e', 0.8); mancha(g, [[-0.0085, by + ab * 0.42 + 0.0052], [-0.004, by + ab * 0.42 + 0.0064], [-0.0045, by + ab * 0.42 + 0.0048]], '#ff8b9a', 0.7); }
+    if (!ex.pintada) risco(g, [[-0.011, by - ab - (F ? 0.0125 : 0.0115)], [0, by - ab - (F ? 0.0142 : 0.013)], [0.011, by - ab - (F ? 0.0125 : 0.0115)]], F ? 0.0015 : 0.0021, nanq, F ? 0.45 : 0.7);
+    if (F && !ex.pintada) { mancha(g, [[0.0012, by - ab - 0.0034], [0.0088, by - ab - 0.003], [0.008, by - ab - 0.0052], [0.0022, by - ab - 0.0056]], '#ff8f9e', 0.8); mancha(g, [[-0.0085, by + ab * 0.42 + 0.0052], [-0.004, by + ab * 0.42 + 0.0064], [-0.0045, by + ab * 0.42 + 0.0048]], '#ff8b9a', 0.7); }
   });
   const l = faz(g => {                                            // de lado: sombra da mandíbula, orelha e hachura no pescoço
     mancha(g, [[-0.03, -0.055], [0.01, -0.085], [0.05, -0.104 - q], [0.052, -0.13], [-0.06, -0.13], [-0.06, -0.05]], somb, F ? 0.3 : 0.5);
