@@ -22,8 +22,8 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   `00-base` constantes/telas · `10-cenario` camadas, corações, grade, alçapão, vão, raio · `20-atores` atlas + mosaico
   ao vivo · `30-audio` efeitos e música · `40-fase` pisos, esteira vertical, rio, fogo, jacaré, grade, alçapão, vão
   (o dano vem dos pixels da chama e do bicho) · `50-heroi` estado e física · `60-inimigos` vilão, jacaré e moça ·
-  `65-montagem` planos fechados e créditos · `70-logica` passo · `75-quadros` que pose cada ator mostra, HUD ·
-  `80-telas` título, fim · `85-saida` escala, filtro de TV, texto · `90-entrada` teclado/toque · `99-main` laço e
+  `65-montagem` sequência dos planos · `66-planos` desenho dos planos fechados · `67-letreiros` créditos · `70-logica` passo · `75-quadros` que pose cada ator mostra, HUD ·
+  `80-telas` título, fim · `84-textos` legendas e textos da tela · `85-saida` escala, filtro de TV · `90-entrada` teclado/toque · `99-main` laço e
   ganchos de teste.
 - Cenário na tela: `atlas/placa.webp` (o cenário parado, com a água vazada), `atlas/pecas.webp` e `atlas/hd.json` (fogo, laje,
   jacaré, grade, alçapão, corações, setas, vão). São pixels do próprio vídeo, tirados só dos quadros de `referencia/` por
@@ -37,8 +37,15 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   o trecho que se repete na música).
 - `ferramentas/teste-percurso.js` — percurso automático (fogo → escada → esteira → luta → jacaré → rolante → abraço)
   para colar no console; `ferramentas/grava.js` grava esse percurso em PNGs para conferir glitches.
+- `3d/index.html` — a versão 3D, também num arquivo só e **gerada** pelo `montar.py`. Junta os módulos comuns de `src/js`
+  (`30 40 50 60 65 67 70 84 90`) com os de `src3d/js`: `00-base3d` escala e dados · `71-modelos` tinta de quadrinho, rosto
+  pintado, contorno · `72-poses` poses e esqueleto · `73-cenario` fase modelada · `74-efeitos` água, fogo, raio, cacos, luzes ·
+  `76-atores3d` estado → pose e profundidade · `78-cenas` câmera e planos da montagem · `82-saida3d` contorno, brilho, HUD ·
+  `99-main3d` laço. Um módulo comum não pode usar nada que só exista em um dos lados.
+- `ferramentas/3d/` — `npm install` e depois `node esculpir.mjs hero|vil|girl|croc` (modelos, em `atlas/modelos3d/`),
+  `node logo.mjs <archivo-black.woff>` (contornos do letreiro) e `node vendor.mjs` (three.js reduzido, em `src3d/vendor/`).
 - `antigo/` — a versão com atores desenhados à mão, só de referência.
 
 Teclas: ← → andar · Z ou ↑ pular · ↓ abaixar · X soco (e dar a mão) · C chute · P pausa · T filtro de TV · M som.
 Teste: `python3 -m http.server 8123 --directory jogo` e `http://localhost:8123/index.html?dbg=1`
-(`?dbg=1` expõe `window.__jogo` e não pausa ao perder o foco).
+(`?dbg=1` expõe `window.__jogo` e não pausa ao perder o foco; vale também em `/3d/`, onde `?dbg=step` deixa o laço parado).

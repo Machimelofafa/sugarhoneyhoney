@@ -10,7 +10,7 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 function start(data) {
-  try { const s = JSON.parse(localStorage.getItem('despedida-config-2') || '{}'); crt = s.crt !== false; muted = !!s.muted; creditosOn = !!s.creditos; } catch (e) { /* sem armazenamento */ }
+  try { const s = JSON.parse(localStorage.getItem(CONFIG) || '{}'); crt = s.crt !== false; muted = !!s.muted; creditosOn = !!s.creditos; } catch (e) { /* sem armazenamento */ }
   if (data && typeof data.crt === 'boolean') crt = data.crt;
   if (data && typeof data.muted === 'boolean') muted = data.muted;
   bCrt.setAttribute('aria-pressed', String(crt));

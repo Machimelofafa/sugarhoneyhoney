@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Jogo da Despedida 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
+<style>
+/* A cena ocupa a janela toda; os controles ficam por cima, discretos, com as cores do jogo original. */
+:root { --bg: #06050d; --panel: rgba(19, 16, 42, .82); --line: #2c2652; --ink: #ece6ff; --muted: #b0a7d8; --arrow: #e4dfa2; --heart: #cc1020; --display: 'Jost', 'Futura', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif; color-scheme: dark; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--display); overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#screen, #hud { position: fixed; inset: 0; display: block; }
+#screen { touch-action: none; cursor: grab; }
+#screen:active { cursor: grabbing; }
+#hud { pointer-events: none; }
+.bar { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); padding: 0 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; font-size: 13px; color: var(--muted); pointer-events: none; }
+.bar > * { pointer-events: auto; }
+body.cena .bar { opacity: 0; } body.cena .bar:hover, body.cena .bar:focus-within { opacity: 1; } .bar { transition: opacity .4s; } body.jogando .keys { opacity: 0; } .keys { transition: opacity 1.2s 9s; } body.jogando .toggles { opacity: .6; } body.jogando .toggles:hover, body.jogando .toggles:focus-within { opacity: 1; }
+.keys { text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+.keys b { color: var(--ink); font-weight: 700; }
+.toggles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.toggles button, .toggles a { font: 700 12px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; cursor: pointer; }
+.toggles [aria-pressed="true"] { color: var(--arrow); border-color: var(--arrow); }
+.toggles a:hover, .toggles button:hover { color: var(--ink); }
+.toggles :focus-visible, .tbtn:focus-visible { outline: 2px solid var(--arrow); outline-offset: 2px; }
+#touch { display: none; position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); justify-content: space-between; align-items: flex-end; pointer-events: none; }
+body.touch #touch { display: flex; }
+body.touch .keys { display: none; }
+body.touch .bar { top: max(8px, env(safe-area-inset-top)); bottom: auto; padding: 0 8px; }
+body.touch .toggles { gap: 5px; }
+body.touch .toggles button, body.touch .toggles a { font-size: 10px; letter-spacing: .04em; padding: 8px; }
+body.touch.jogando .bar { display: none; }                     /* no celular, os botões aparecem na tela inicial e na pausa */
+.pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 56px); gap: 6px; }
+.pad [data-k="up"] { grid-column: 2; grid-row: 1; } .pad [data-k="left"] { grid-column: 1; grid-row: 2; } .pad [data-k="down"] { grid-column: 2; grid-row: 2; } .pad [data-k="right"] { grid-column: 3; grid-row: 2; }
+.cluster { display: grid; grid-template-columns: repeat(2, 62px); gap: 8px; justify-items: end; }
+.tbtn { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--line); background: rgba(19, 16, 42, .6); color: var(--ink); font: 700 12px/1 var(--display); letter-spacing: .06em; touch-action: none; pointer-events: auto; }
+.cluster .tbtn { width: 62px; height: 62px; } .cluster .tbtn.mini { width: 44px; height: 44px; align-self: end; }
+.tbtn.act { border-color: var(--heart); } .tbtn.on { background: #2a2350; }
+@media (max-width: 380px) { .pad { grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); } .pad .tbtn { width: 48px; height: 48px; } .cluster { grid-template-columns: repeat(2, 54px); } .cluster .tbtn { width: 54px; height: 54px; } }
+#carga { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: var(--bg); color: var(--arrow); font-size: 18px; letter-spacing: .06em; }
+#carga a { color: var(--ink); }
+</style>
+<canvas id="screen" aria-label="Tela do jogo em 3D"></canvas>
+<canvas id="hud" aria-hidden="true"></canvas>
+<div class="bar">
+  <span class="keys"><b>← →</b> andar · <b>Z</b> ou <b>↑</b> pular · <b>↓</b> abaixar · <b>X</b> soco / dar a mão · <b>C</b> chute · <b>P</b> pausa · <b>V</b> ou arrastar: câmera</span>
+  <span class="toggles">
+    <button id="bVista" type="button" aria-pressed="false">Visão geral</button>
+    <button id="bCrt" type="button" aria-pressed="false">Filtro de TV</button>
+    <button id="bCred" type="button" aria-pressed="false">Créditos</button>
+    <button id="bSom" type="button" aria-pressed="true">Som</button>
+    <button id="bFull" type="button">Tela cheia</button>
+    <a id="bOrig" href="../index.html">Jogo original</a>
+  </span>
+</div>
+<div id="touch">
+  <div class="pad">
+    <button class="tbtn" type="button" data-k="up" aria-label="Pular">▲</button>
+    <button class="tbtn" type="button" data-k="left" aria-label="Esquerda">◀</button>
+    <button class="tbtn" type="button" data-k="down" aria-label="Descer">▼</button>
+    <button class="tbtn" type="button" data-k="right" aria-label="Direita">▶</button>
+  </div>
+  <div class="cluster">
+    <button class="tbtn mini" type="button" data-k="pause" aria-label="Pausa">II</button>
+    <button class="tbtn act" type="button" data-k="kick">CHUTE</button>
+    <button class="tbtn act" type="button" data-k="punch">SOCO</button>
+    <button class="tbtn act" type="button" data-k="jump">PULAR</button>
+  </div>
+</div>
+<div id="carga">carregando</div>
+<script id="dados" type="application/json">__DADOS__</script>

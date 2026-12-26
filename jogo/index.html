@@ -50,6 +50,16 @@ body {
   touch-action: none;
   cursor: pointer;
 }
+#palco { position: relative; display: flex; max-width: 100%; }
+#b3d {
+  position: absolute; left: 50%; top: 75%; transform: translateX(-50%);
+  display: none;
+  font-size: clamp(12px, 2.1vmin, 20px); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+  color: var(--arrow); background: var(--panel); border: 2px solid var(--heart); border-radius: 3px; padding: .5em .95em;
+}
+body.titulo #b3d { display: block; }
+#b3d:hover { background: var(--heart); color: #fff; }
+#b3d:focus-visible { outline: 2px solid var(--arrow); outline-offset: 2px; }
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -112,7 +122,10 @@ body.touch .keys { display: none; }
 </style>
 
 <div id="app">
-  <canvas id="screen" width="340" height="238" aria-label="Tela do jogo"></canvas>
+  <div id="palco">
+    <canvas id="screen" width="340" height="238" aria-label="Tela do jogo"></canvas>
+    <a id="b3d" href="3d/index.html">Jogar em 3D</a>
+  </div>
   <div class="bar">
     <span class="keys"><b>← →</b> andar · <b>Z</b> ou <b>↑</b> pular · <b>↓</b> abaixar · <b>X</b> soco / dar a mão · <b>C</b> chute · <b>P</b> pausa</span>
     <span class="toggles">
@@ -155,6 +168,8 @@ const HX = HD.hx, HY = HD.hy;    // px da placa por célula
 const PAL = HD.pal;              // cores medidas no quadro de referência
 const STEP_FRAMES = 10;          // o cenário original anima a ~6 passos por segundo
 const FONT = "'Jost', 'Futura', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif";
+const CONFIG = 'despedida-config-2';
+const ROTULO = 'o jogo da abertura';
 const OUT = '#000000';
 const DBG = new URLSearchParams(location.search).has('dbg');   // ganchos de teste locais
 const EXTRA = A.extra;           // grade, alçapão, raio e estouro (ferramentas/video/cenario_extra.py, graficos.py)
@@ -1136,13 +1151,7 @@ function updateGirl() {
 // os créditos por cima. Aqui os mesmos planos, tirados do vídeo, entram nos mesmos momentos do jogo,
 // e os letreiros voltam no lugar e no tempo em que aparecem no vídeo.
 // ===================================================================
-const CL = CLOSES.planos, CLPOS = CLOSES.pos;
-let closesImg = null, logoImg = null;
-(() => {
-  const a = new Image(); a.onload = () => { closesImg = a; }; a.src = CLOSES.img;
-  const b = new Image(); b.onload = () => { logoImg = b; }; b.src = LOGO.img;
-})();
-
+const CL = CLOSES.planos;
 // item da montagem: { tipo, a, b } com a..b = quadros do vídeo que ele cobre (toca na velocidade do vídeo)
 const close = nome => ({ tipo: 'close', nome, a: CL[nome].a, b: CL[nome].b });
 const montagem = { fila: [], item: null, t: 0, fim: null };
@@ -1174,6 +1183,19 @@ function passoMontagem() {
   }
   if (montagem.t >= duracaoPlano(montagem.item)) proximoPlano();
 }
+// close do painel da esquerda (quadros 208-258): em que quadro do vídeo entra cada coração
+const PAINEL = { entra: [230, 237, 245, 252] };
+const coracoesPainel = () => PAINEL.entra.filter(q => quadroVideo() >= q).length;
+
+// ===================================================================
+// Desenho dos planos da montagem no jogo 2D (o 3D encena os mesmos planos com os atores, em src3d/js/78-cenas.js)
+// ===================================================================
+const CLPOS = CLOSES.pos;
+let closesImg = null, logoImg = null;
+(() => {
+  const a = new Image(); a.onload = () => { closesImg = a; }; a.src = CLOSES.img;
+  const b = new Image(); b.onload = () => { logoImg = b; }; b.src = LOGO.img;
+})();
 
 // plano fechado: uma imagenzinha com uma cor por bloco do mosaico, esticada na grade de blocos do plano
 function desenhaClose(ctx) {
@@ -1195,7 +1217,6 @@ function desenhaLogo(ctx, v, alfa) {
   ctx.restore();
 }
 // close do painel da esquerda (quadros 208-258): o próprio plano do vídeo, os corações entrando um a um
-const PAINEL = { entra: [230, 237, 245, 252] };
 function desenhaPainel(ctx) {
   const w = ctx.canvas.width, h = ctx.canvas.height, p = PC.painel, x0 = 4, y0 = 2.33, kx = w / 234.67, ky = h / 176.33;   // o recorte da tela na folha
   ctx.save(); ctx.imageSmoothingEnabled = true;
@@ -1203,9 +1224,10 @@ function desenhaPainel(ctx) {
   for (let k = 0; k < coracoesPainel(); k++) { const c = PC['casa.' + k]; ctx.drawImage(pecasImg, c.sx, c.sy, c.sw, c.sh, (c.x - x0) * kx, (c.y - y0) * ky, c.w * kx, c.h * ky); }
   ctx.restore();
 }
-const coracoesPainel = () => PAINEL.entra.filter(q => quadroVideo() >= q).length;
 
-// ---------- letreiros ----------
+// ===================================================================
+// Letreiros da abertura: quando entra cada um e o desenho deles (serve às duas versões)
+// ===================================================================
 const PLAY_CRED = ['JAYME', 'EDUARDO', 'MARIA ESTELA', 'ANA ROSA', 'CRISTINA', 'BÁRBARA', 'OTHON', 'LÉA', 'DANTON', 'GUGA',
   'as crianças', 'apresentando', 'SERGIO', 'LOLITA'];
 const credFila = PLAY_CRED.map(k => CREDITOS.findIndex(c => c.l.join(' / ').includes(k)));
@@ -1423,6 +1445,55 @@ function drawWin() {
 }
 
 // ===================================================================
+// Textos sobre a tela: legendas, título, pausa e fim (serve às duas versões)
+// ===================================================================
+function text(str, gx, gy, size, o = {}) {
+  sc.save();
+  const px = Math.max(9, Math.round(size * K));
+  sc.font = `${o.weight || 700} ${px}px ${FONT}`;
+  sc.textAlign = o.align || 'center';
+  sc.textBaseline = 'alphabetic';
+  if ('letterSpacing' in sc) sc.letterSpacing = (o.ls || 0) * px + 'px';
+  const x = gx * CW, y = gy * K;
+  sc.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
+  sc.fillStyle = 'rgba(0,0,0,0.9)';
+  sc.fillText(str, x + px * 0.07, y + px * 0.09);
+  sc.fillStyle = o.color || '#f6f2ff';
+  sc.fillText(str, x, y);
+  sc.restore();
+}
+const fmtTime = f => { const s = Math.floor(f / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const toque = () => document.body.classList.contains('touch');
+function drawCaption() {
+  if (!caption || emMontagem()) return;
+  const t = caption.t, d = caption.dur;
+  const a = Math.min(1, t / 15, (d - t) / 20);
+  text(caption.small, 85, 112, 6, { weight: 500, alpha: a });
+  text(caption.big, 85, 128, 13, { alpha: a, ls: 0.04 });
+}
+function overlayText() {
+  desenhaCreditos();
+  if (state === 'title') {
+    text(ROTULO, 85, 26, 7, { weight: 500, color: '#c9c0ee' });
+    text('DESPEDIDA DE SOLTEIRO', 85, 50, 15, { ls: 0.03 });
+    if (Math.floor(frame / 30) % 2 === 0) text(toque() ? 'toque para jogar' : 'aperte ENTER para jogar', 85, 200, 7, { weight: 500 });
+    text('recriação de fã da novela de 1992', 85, 226, 5, { weight: 500, color: '#8b82b4' });
+  } else if (state === 'play' || state === 'intro') {
+    drawCaption();
+    if (paused) text('PAUSA', 85, caption ? 160 : 124, 16, { ls: 0.1 });
+    if (emMontagem() && montagem.t > 8 && montagem.t < 150 && state === 'intro') text(toque() ? 'toque para pular' : 'ENTER pula', 166, 233, 4.5, { weight: 500, align: 'right', color: '#b9b1dd', alpha: 0.7 });
+  } else if (state === 'over' && stateT > 110) {
+    text('FIM DE JOGO', 85, 200, 14, { ls: 0.05 });
+    if (stateT > 200) text(toque() ? 'toque para tentar de novo' : 'aperte ENTER para tentar de novo', 85, 216, 6, { weight: 500 });
+  } else if (state === 'win' && winData.fimT >= 0) {
+    const a = clamp(winData.fimT / 30, 0, 1);
+    text('FIM', 85, 120, 18, { ls: 0.12, alpha: a });
+    text(`tempo ${fmtTime(winData.time)}`, 85, 138, 7, { weight: 500, color: '#e4dfa2', alpha: a });
+    if (winData.fimT > 40) text(toque() ? 'toque para jogar de novo' : 'aperte ENTER para jogar de novo', 85, 218, 6, { weight: 500 });
+  }
+}
+
+// ===================================================================
 // Saída: escala inteira na vertical, célula 1,86:1, filtro de TV opcional
 // ===================================================================
 let scanPattern = null, vignette = null;
@@ -1488,53 +1559,9 @@ function present() {
   }
   sc.restore();
 }
-function text(str, gx, gy, size, o = {}) {
-  sc.save();
-  const px = Math.max(9, Math.round(size * K));
-  sc.font = `${o.weight || 700} ${px}px ${FONT}`;
-  sc.textAlign = o.align || 'center';
-  sc.textBaseline = 'alphabetic';
-  if ('letterSpacing' in sc) sc.letterSpacing = (o.ls || 0) * px + 'px';
-  const x = gx * CW, y = gy * K;
-  sc.globalAlpha = o.alpha === undefined ? 1 : o.alpha;
-  sc.fillStyle = 'rgba(0,0,0,0.9)';
-  sc.fillText(str, x + px * 0.07, y + px * 0.09);
-  sc.fillStyle = o.color || '#f6f2ff';
-  sc.fillText(str, x, y);
-  sc.restore();
-}
-const fmtTime = f => { const s = Math.floor(f / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const toque = () => document.body.classList.contains('touch');
-function drawCaption() {
-  if (!caption || emMontagem()) return;
-  const t = caption.t, d = caption.dur;
-  const a = Math.min(1, t / 15, (d - t) / 20);
-  text(caption.small, 85, 112, 6, { weight: 500, alpha: a });
-  text(caption.big, 85, 128, 13, { alpha: a, ls: 0.04 });
-}
-function overlayText() {
-  desenhaCreditos();
-  if (state === 'title') {
-    text('o jogo da abertura', 85, 26, 7, { weight: 500, color: '#c9c0ee' });
-    text('DESPEDIDA DE SOLTEIRO', 85, 50, 15, { ls: 0.03 });
-    if (Math.floor(frame / 30) % 2 === 0) text(toque() ? 'toque para jogar' : 'aperte ENTER para jogar', 85, 200, 7, { weight: 500 });
-    text('recriação de fã da novela de 1992', 85, 226, 5, { weight: 500, color: '#8b82b4' });
-  } else if (state === 'play' || state === 'intro') {
-    drawCaption();
-    if (paused) text('PAUSA', 85, caption ? 160 : 124, 16, { ls: 0.1 });
-    if (emMontagem() && montagem.t > 8 && montagem.t < 150 && state === 'intro') text(toque() ? 'toque para pular' : 'ENTER pula', 166, 233, 4.5, { weight: 500, align: 'right', color: '#b9b1dd', alpha: 0.7 });
-  } else if (state === 'over' && stateT > 110) {
-    text('FIM DE JOGO', 85, 200, 14, { ls: 0.05 });
-    if (stateT > 200) text(toque() ? 'toque para tentar de novo' : 'aperte ENTER para tentar de novo', 85, 216, 6, { weight: 500 });
-  } else if (state === 'win' && winData.fimT >= 0) {
-    const a = clamp(winData.fimT / 30, 0, 1);
-    text('FIM', 85, 120, 18, { ls: 0.12, alpha: a });
-    text(`tempo ${fmtTime(winData.time)}`, 85, 138, 7, { weight: 500, color: '#e4dfa2', alpha: a });
-    if (winData.fimT > 40) text(toque() ? 'toque para jogar de novo' : 'aperte ENTER para jogar de novo', 85, 218, 6, { weight: 500 });
-  }
-}
 function render() {
   const it = montagem.item;
+  document.body.classList.toggle('titulo', state === 'title');          // mostra o botão da versão 3D
   if (it && (it.tipo === 'paineis' || it.tipo === 'close' || it.tipo === 'logo' || it.tipo === 'olhos')) { /* o plano toma a tela */ }
   else if (state === 'title') drawTitle();
   else if (state === 'over') drawOver();
@@ -1551,6 +1578,7 @@ const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'ri
 const EDGE = { jump: 1, punch: 1, kick: 1, up: 1 };
 const pausa = () => { if (state === 'play' || state === 'intro') { paused = !paused; musicaPausa(paused); } };
 addEventListener('keydown', e => {
+  if (e.code === 'Enter' && e.target.tagName === 'A') return;    // Enter num link segue o link
   audioOn();
   const k = KEYMAP[e.code];
   if (k) { e.preventDefault(); if (!keys[k] && EDGE[k]) pressed[k] = true; keys[k] = true; }
@@ -1578,7 +1606,7 @@ for (const b of document.querySelectorAll('.tbtn')) {
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
 const bCrt = document.getElementById('bCrt'), bSom = document.getElementById('bSom'), bFull = document.getElementById('bFull'), bCred = document.getElementById('bCred');
-function save() { try { localStorage.setItem('despedida-config-2', JSON.stringify({ crt, muted, creditos: creditosOn })); } catch (e) { /* sem armazenamento */ } }
+function save() { try { localStorage.setItem(CONFIG, JSON.stringify({ crt, muted, creditos: creditosOn })); } catch (e) { /* sem armazenamento */ } }
 function toggleCrt() { crt = !crt; bCrt.setAttribute('aria-pressed', String(crt)); save(); }
 function toggleSom() { muted = !muted; bSom.setAttribute('aria-pressed', String(!muted)); musicaVolume(); save(); }
 function toggleCred() { creditosOn = !creditosOn; bCred.setAttribute('aria-pressed', String(creditosOn)); save(); }
@@ -1606,7 +1634,7 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 function start(data) {
-  try { const s = JSON.parse(localStorage.getItem('despedida-config-2') || '{}'); crt = s.crt !== false; muted = !!s.muted; creditosOn = !!s.creditos; } catch (e) { /* sem armazenamento */ }
+  try { const s = JSON.parse(localStorage.getItem(CONFIG) || '{}'); crt = s.crt !== false; muted = !!s.muted; creditosOn = !!s.creditos; } catch (e) { /* sem armazenamento */ }
   if (data && typeof data.crt === 'boolean') crt = data.crt;
   if (data && typeof data.muted === 'boolean') muted = data.muted;
   bCrt.setAttribute('aria-pressed', String(crt));

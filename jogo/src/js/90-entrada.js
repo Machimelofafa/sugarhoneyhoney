@@ -5,6 +5,7 @@ const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'ri
 const EDGE = { jump: 1, punch: 1, kick: 1, up: 1 };
 const pausa = () => { if (state === 'play' || state === 'intro') { paused = !paused; musicaPausa(paused); } };
 addEventListener('keydown', e => {
+  if (e.code === 'Enter' && e.target.tagName === 'A') return;    // Enter num link segue o link
   audioOn();
   const k = KEYMAP[e.code];
   if (k) { e.preventDefault(); if (!keys[k] && EDGE[k]) pressed[k] = true; keys[k] = true; }
@@ -32,7 +33,7 @@ for (const b of document.querySelectorAll('.tbtn')) {
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
 const bCrt = document.getElementById('bCrt'), bSom = document.getElementById('bSom'), bFull = document.getElementById('bFull'), bCred = document.getElementById('bCred');
-function save() { try { localStorage.setItem('despedida-config-2', JSON.stringify({ crt, muted, creditos: creditosOn })); } catch (e) { /* sem armazenamento */ } }
+function save() { try { localStorage.setItem(CONFIG, JSON.stringify({ crt, muted, creditos: creditosOn })); } catch (e) { /* sem armazenamento */ } }
 function toggleCrt() { crt = !crt; bCrt.setAttribute('aria-pressed', String(crt)); save(); }
 function toggleSom() { muted = !muted; bSom.setAttribute('aria-pressed', String(!muted)); musicaVolume(); save(); }
 function toggleCred() { creditosOn = !creditosOn; bCred.setAttribute('aria-pressed', String(creditosOn)); save(); }

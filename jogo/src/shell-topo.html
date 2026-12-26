@@ -50,6 +50,16 @@ body {
   touch-action: none;
   cursor: pointer;
 }
+#palco { position: relative; display: flex; max-width: 100%; }
+#b3d {
+  position: absolute; left: 50%; top: 75%; transform: translateX(-50%);
+  display: none;
+  font-size: clamp(12px, 2.1vmin, 20px); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; white-space: nowrap;
+  color: var(--arrow); background: var(--panel); border: 2px solid var(--heart); border-radius: 3px; padding: .5em .95em;
+}
+body.titulo #b3d { display: block; }
+#b3d:hover { background: var(--heart); color: #fff; }
+#b3d:focus-visible { outline: 2px solid var(--arrow); outline-offset: 2px; }
 .bar {
   display: flex;
   flex-wrap: wrap;
@@ -112,7 +122,10 @@ body.touch .keys { display: none; }
 </style>
 
 <div id="app">
-  <canvas id="screen" width="340" height="238" aria-label="Tela do jogo"></canvas>
+  <div id="palco">
+    <canvas id="screen" width="340" height="238" aria-label="Tela do jogo"></canvas>
+    <a id="b3d" href="3d/index.html">Jogar em 3D</a>
+  </div>
   <div class="bar">
     <span class="keys"><b>← →</b> andar · <b>Z</b> ou <b>↑</b> pular · <b>↓</b> abaixar · <b>X</b> soco / dar a mão · <b>C</b> chute · <b>P</b> pausa</span>
     <span class="toggles">

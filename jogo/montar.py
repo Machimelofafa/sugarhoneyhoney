@@ -44,3 +44,22 @@ js = '\n'.join(p.read_text(encoding='utf-8') for p in sorted((aqui / 'src' / 'js
 html = casca.replace('__CENARIO__', dados) + "\n<script>\n(() => {\n'use strict';\n" + js + "\n})();\n</script>\n"
 (aqui / 'index.html').write_text(html, encoding='utf-8')
 print('index.html:', len(html), 'bytes')
+
+# ---------- versão 3D: 3d/index.html ----------
+# A lógica é a mesma (os módulos de src/js listados aqui); cenário, atores, câmera e saída são os de src3d/js.
+# De dados, só o que ela usa: contorno das chamas e do jacaré, tempos dos planos, letreiros, modelos e a música.
+s3 = aqui / 'src3d'
+comuns = ('30-audio', '40-fase', '50-heroi', '60-inimigos', '65-montagem', '67-letreiros', '70-logica', '84-textos', '90-entrada')
+dados3 = {
+    'pal': cenario['pal'], 'layers': cenario['layers'], 'closes': {'planos': {k: {'a': v['a'], 'b': v['b']} for k, v in closes['planos'].items()}},
+    'logo': {'a': logo['a']}, 'creditos': cenario['creditos'],
+    'modelos': {k: json.loads((at / 'modelos3d' / f'{k}.json').read_text(encoding='utf-8')) for k in ('hero', 'vil', 'girl', 'croc')},   # ferramentas/3d/esculpir.mjs
+    'logo3d': json.loads((at / 'modelos3d' / 'logo.json').read_text(encoding='utf-8')),                                              # ferramentas/3d/logo.mjs
+}
+if musica: dados3['musica'] = cenario['musica']
+mods = sorted([aqui / 'src' / 'js' / f'{n}.js' for n in comuns] + list((s3 / 'js').glob('[0-9]*.js')), key=lambda p: p.name)
+html = ((s3 / 'shell.html').read_text(encoding='utf-8').replace('__DADOS__', json.dumps(dados3, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/'))
+        + '<script>\n' + (s3 / 'vendor' / 'tres.min.js').read_text(encoding='utf-8') + '\n</script>\n'
+        + "<script>\n(() => {\n'use strict';\n" + '\n'.join(p.read_text(encoding='utf-8') for p in mods) + '\n})();\n</script>\n')
+(aqui / '3d').mkdir(exist_ok=True); (aqui / '3d' / 'index.html').write_text(html, encoding='utf-8')
+print('3d/index.html:', len(html), 'bytes')

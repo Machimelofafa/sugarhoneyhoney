@@ -23,11 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # O jogo é um arquivo só (jogo/index.html); publica só ele.
+      # Cada versão é um arquivo só: a original (jogo/index.html) na raiz e a 3D (jogo/3d/index.html) em /3d/.
       - name: Montar o site
         run: |
-          mkdir _site
+          mkdir -p _site/3d
           cp jogo/index.html _site/index.html
+          cp jogo/3d/index.html _site/3d/index.html
           touch _site/.nojekyll
 
       - uses: actions/configure-pages@v5
