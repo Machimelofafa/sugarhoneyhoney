@@ -43,9 +43,7 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   - `81-gl` base do WebGL 2, contas de vetor e matriz e a conta da luz · `82-malha` o modelador (caixas, placas com contorno
     qualquer, pisos, canos, panos) e os materiais · `83-palco` o palco inteiro, peça por peça: pisos, muro de pedra, escadas,
     plataforma, rio, cortina, esteira rolante, torre com a grade, alçapão, painéis de setas, placares e o teto que quebra ·
-    `83-escultor` transforma uma forma em casca de blocos miúdos e dobra a casca nas juntas · `84-corpos3d` a escultura do herói, do
-    vilão e da moça (medidas, roupa, cabelo, rosto, cores do vídeo) · `84-esqueleto3d` ossos e juntas · `84-poses3d` as poses
-    medidas nos quadros do vídeo · `84-gestos3d` que gesto cada ator faz e a passagem de uma pose à outra ·
+    `84-filmados3d` os atores: qual quadro do vídeo aparece em cada instante, o corpo fechado de cada quadro e a cor exata dele ·
     `85-atores3d` onde cada ator pisa, jacaré, corações, nuvens e estouros · `86-ambiente` céu, água com reflexo,
     fogo, faíscas, respingos e raio · `87-motor` a imagem: sombras, luz, cantos escurecidos, reflexo, brilho e cor final ·
     `88-camera` · `89-planos3d` planos fechados, olhos do título, coração que racha, letreiro do fim e placar da tela ·
@@ -53,12 +51,18 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   - As medidas saem do quadro geral da abertura: cada peça tem a coluna e a linha que ocupa nele e ganha uma profundidade
     (`xDe`, `yDe`, `noPalco`). 100 pontos do quadro geral valem 1 unidade em z = 0. Por isso a visão geral (tecla V) repete a
     composição do vídeo, e a câmera da fase pode andar por dentro dela.
-  - Os atores: cada um é um corpo só, esculpido em blocos de 0,6 ponto (0,3 na cabeça; o herói tem 84 pontos de altura, como no
-    vídeo) e dobrado por 17 ossos. Cada pose de `84-poses3d` está em células do quadro do vídeo: bacia, pescoço, cotovelo, punho,
-    joelho, tornozelo e o sinal da profundidade; o osso tem comprimento fixo e isso dá quanto ele vem para a câmera. O que aparece
-    na tela persegue a pose pedida (`persegue`), depressa no golpe e devagar em quem espera, sem mexer nas regras nem nos tempos.
+  - Os atores são os do vídeo: 69 quadros recortados e transformados em corpos fechados, com frente, costas e lados
+    (`src3d/filmados.webp` cor, `filmados_z.webp` profundidade da frente e das costas, `filmados.json` onde está cada peça). De
+    frente, cada ponto sai na tela com a cor do quadro (a luz do palco não repinta; só entram a sombra do cenário, o clarão do fogo e
+    dos golpes). O que o vídeo não mostra (lados, costas, o que ficou atrás de um braço) repete os pontos visíveis mais próximos.
+    O corpo se vira para onde a câmera estaria sem arrastar, e gira de verdade quando o ator muda de lado.
+  - Os planos fechados e os olhos do título usam a mesma casca (`casca`, em `84-filmados3d`), com a pessoa na frente do fundo.
   - Cada piso do jogo tem uma linha no palco, com profundidade e altura (`LINHA3`, em `85-atores3d`); é onde anda quem está nele.
   - A qualidade se ajusta sozinha (`DEGRAUS`, em `99-main3d`): cai a resolução, depois o reflexo e os cantos escurecidos.
+- `ferramentas/filmados/` — faz as folhas dos atores do 3D a partir dos quadros de `referencia/` e do atlas. `marcas.py` diz, por
+  quadro, onde estão as juntas, o que acrescentar e o que tirar; `recorta.py` separa o ator do cenário (SAM 2.1; o resultado já está
+  em `mascaras.npz`); `filmados.py` limpa a borda, separa os membros, mede a profundidade e grava as folhas em `src3d/`. Depois de
+  mudar `marcas.py`, rode `python3 filmados.py` (numpy, scipy, pillow) e `montar.py`; `python3 filmados.py --ver saida.png hero.guard.0` mostra o recorte.
 - `ferramentas/relevo/relevo.py` — mede o relevo dos planos fechados (os quadros reais do vídeo) e grava `closes_z.png` e
   `olhos_z.png`. Rode de novo se `atlas/` mudar. Pede Python 3.12 com numpy, scipy, pillow e mediapipe 0.10.21.
 - `atlas/logo3d.json` — os contornos das letras do letreiro final em 3D, tirados da fonte Archivo Black (The Archivo Black

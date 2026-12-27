@@ -1,6 +1,6 @@
 // ===================================================================
-// Atores no palco: onde cada um pisa e o desenho dos bonecos (o corpo deles é esculpido em 84-corpos3d.js e movido em 84-gestos3d.js).
-// O desenhador de blocos daqui serve ao jacaré, aos corações, às nuvens, ao estouro do golpe e aos planos fechados.
+// Atores no palco: onde cada um pisa (o corpo deles, tirado dos quadros do vídeo, está em 84-filmados3d.js).
+// O desenhador de blocos daqui serve ao jacaré, aos corações, às nuvens e ao estouro do golpe.
 // ===================================================================
 let PVOX = null, PVOX_S = null;
 function montarVoxels() {
@@ -76,7 +76,7 @@ const LINHA3 = {
   vfloor: () => [ZMEIO, MEIO], crocLedge: () => [-4.1, 2.68], ledgeR: () => [-5.16, MEIO], rolante: x => { const t = clamp((x - 127) / 38, 0, 1); return [mix(ZTETO, -6.6, t), mix(TETO, MEIO, t)]; }, roof: () => [ZTETO, TETO],
 };
 const piso3 = {}; for (const p of PLATS) piso3[p.id] = p;
-const ator3 = {};                                   // estado de cada ator no palco: { piso, p, desvio, giro, bonecos: { quem: pose na tela, juntas, saia } }
+const ator3 = {};                                   // estado de cada ator no palco: { piso, p, desvio, filme: quadros à mostra, vira: espelhado?, volta: quanto falta do giro (1 a 0) }
 function lugarNoPalco(id, x, y) { const p = piso3[id], cx = clamp(x, p.x0 - 14, p.x1 + 14), [z, h] = LINHA3[id](cx); return [colX(x, z), h + (surfY(p, clamp(x, p.x0, p.x1)) - y) * OVY / 100 * escZ(z), z]; }
 // sem chão (no ar, logo que entra em cena): vale o piso que está embaixo dele
 function pisoSob(x, y) { let m = null, d = 1e9; for (const p of PLATS) { if (x < p.x0 - 2 || x > p.x1 + 2) continue; const e = surfY(p, clamp(x, p.x0, p.x1)) - y; if (e > -3 && e < d) { d = e; m = p.id; } } return m; }
@@ -87,21 +87,24 @@ function pisoDe(quem) {
 function passoAtores(dt, ja) {
   const lista = atoresEmCena(); if (state !== 'win' && !lista.some(a => a.quem === 'hero')) lista.push({ quem: 'hero', x: hero.x, y: hero.y });
   for (const a of lista) {
-    const e = ator3[a.quem] || (ator3[a.quem] = { piso: a.quem === 'hero' ? 'pier' : pisoDe(a.quem), p: [0, 0, 0], desvio: [0, 0, 0], giro: 0, novo: true }), piso = pisoDe(a.quem) || (e.novo || ja) && pisoSob(a.x, a.y) || e.piso;
+    const e = ator3[a.quem] || (ator3[a.quem] = { piso: a.quem === 'hero' ? 'pier' : pisoDe(a.quem), p: [0, 0, 0], desvio: [0, 0, 0], volta: 0, lado: 1, novo: true }), piso = pisoDe(a.quem) || (e.novo || ja) && pisoSob(a.x, a.y) || e.piso;
     const onde = id => id === 'esteira' ? (() => { const t = clamp((LIFT.bottom - a.y) / (LIFT.bottom - LIFT.top), 0, 1), z = mix(ZPATAMAR, ZMEIO, t); return [colX(a.x, z), mix(PATAMAR, MEIO, t), z]; })() : lugarNoPalco(id, a.x, a.quem === 'hero' ? a.y : surfY(piso3[id], clamp(a.x, piso3[id].x0, piso3[id].x1)));
     const novo = onde(piso), corta = ja || e.novo || (a.quem === 'hero' && hero.hidden); if (piso !== e.piso && !corta) e.desvio = V.soma(e.desvio, V.tira(onde(e.piso), novo)); if (corta) e.desvio = [0, 0, 0];
     e.piso = piso; e.novo = false; e.desvio = V.vezes(e.desvio, Math.exp(-dt * 9)); e.p = V.soma(novo, e.desvio);
-    const alvo = piso === 'rolante' ? -0.42 : piso === 'escadaE' ? -0.5 : 0; e.giro = mix(e.giro, alvo, corta ? 1 : 1 - Math.exp(-dt * 7)); passoGesto(e, a.quem, dt, corta);
+    passoFilme(e, a.quem, dt, corta);
   }
   // a plataforma da esquerda acompanha quem sobe nela
   const h = hero, alto = h.lifting ? ator3.hero.p[1] : h.y < 145 && h.x < 24 && h.y > 110 ? MEIO : PATAMAR; plat3.y = h.lifting || ja ? alto : plat3.y + clamp(alto - plat3.y, -dt * 1.6, dt * 1.6);
 }
 // uma bola de centro c e raio r fica toda fora do que a matriz mostra?
 function foraDaVista(m, c, r) { for (const [k, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const p = [0, 1, 2, 3].map(i => m[i * 4 + 3] + s * m[i * 4 + k]); if (p[0] * c[0] + p[1] * c[1] + p[2] * c[2] + p[3] < -r * Math.hypot(p[0], p[1], p[2])) return true; } return false; }
+// O ator fica de frente para o lugar da câmera, como no vídeo; quem arrasta a câmera dá a volta nele. Na vista geral e no final, em
+// que é a câmera que passeia, ele acompanha só metade. Quando muda de lado, gira o corpo: até 90° no quadro antigo, daí em diante no novo.
 function desenhaAtores3d(passada) {
   for (const a of atoresEmCena()) {
-    const e = ator3[a.quem]; if (!e || !e.bonecos) continue; const m = M4.poe(e.p, e.giro, PT3), arde = a.quem === 'hero' && hero.state === 'burn', cai = a.quem === 'vil' && villain.state === 'down';
-    for (const q in e.bonecos) { const b = e.bonecos[q]; if (foraDaVista(passada === 'sombra' ? cena.somb : cena.vp, M4.aplica(m, b.J[VENTRE]), 62 * PT3)) continue; desenhaBoneco(q, b.P, m, passada, { J: b.J, bal: b.bal, pisca: cai || b.olho < 0.12, tinta: arde ? [1, 0.5, 0.28, 0.9] : null }); }
+    const e = ator3[a.quem]; if (!e || !e.filme) continue; const u = e.volta, meia = u > 0.5, vira = meia ? e.viraAntes : e.vira, arde = a.quem === 'hero' && hero.state === 'burn';
+    const giro = Math.atan2(CAM.casa[0] - e.p[0], CAM.casa[2] - e.p[2]) * (CAM.solta ? 0.5 : 1) + e.lado * Math.PI * (meia ? u - 1 : u), m = M4.poe(e.p, giro, [vira ? -PT3 : PT3, PT3, PT3]);
+    for (const id of meia ? e.antes : e.filme) if (!foraDaVista(passada === 'sombra' ? cena.somb : cena.vp, M4.aplica(m, [...FILME.q[id].q, 0]), 70 * PT3)) desenhaFilmado(id, m, passada, arde ? [1.3, 0.62, 0.34, 0.5] : null);
   }
 }
 

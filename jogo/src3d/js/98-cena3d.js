@@ -23,7 +23,7 @@ function render(dt) {
   else if (over) { passoCoracaoGrande(dt); passoTremor(dt); moveCamera(dt); pintaCena({ luz: LUZ_ESTUDIO, raioS: 8, opacos: desenhaCoracaoGrande }); }
   else {
     passoTremor(dt); passoAtores(dt, novo); passoFogo(cena.dt, cena.t); passoRespingos(cena.dt); passoPontos(cena.dt); moveCamera(dt);
-    pintaCena(Object.assign({ luz: LUZ_PALCO, luzes: luzesDoPalco(cena.t), agua: true, raioS: CAM.raio || 10, alvo: CAM.raio > 12 ? [0, 3, -6] : CAM.alvo, veu: state === 'over' ? [0, 0, 0, stateT / 40] : paused && !it ? [0.016, 0.012, 0.04, 0.55] : null }, estagio));
+    adiantaFilme(); pintaCena(Object.assign({ luz: LUZ_PALCO, luzes: luzesDoPalco(cena.t), agua: true, raioS: CAM.raio || 10, alvo: CAM.raio > 12 ? [0, 3, -6] : CAM.alvo, veu: state === 'over' ? [0, 0, 0, stateT / 40] : paused && !it ? [0.016, 0.012, 0.04, 0.55] : null }, estagio));
   }
   // por cima, só os textos e o placar
   sc.clearRect(0, 0, screen.width, screen.height); if (state === 'play' && !it && !visao.geral) desenhaPlacar2d(dt); overlayText();

@@ -3,7 +3,7 @@
 // câmera onde estava a da abertura: a fase inteira no enquadramento do vídeo. Arrastar gira em volta; a roda aproxima.
 // ===================================================================
 const visao = { giro: 0, sobe: 0, zoom: 1, geral: false, pronta: false, arrasto: null };
-const CAM = { alvo: [0, 3.46, -5], dist: 42.34, giro: 0, sobe: 0.2525, tan: 0.1425, olho: [0, 14, 36], cima: [0, 1, 0] };
+const CAM = { alvo: [0, 3.46, -5], dist: 42.34, giro: 0, frente: 0, casa: [0, 0, 36], solta: false, sobe: 0.2525, tan: 0.1425, olho: [0, 14, 36], cima: [0, 1, 0] };
 const GERAL3 = { alvo: [0, 3.46, -5], dist: 42.34, giro: 0, sobe: 0.2525, tan: 0.1425, raio: 17 };       // a câmera da abertura
 const FECHADA = 0.29;                                         // meia abertura da lente que acompanha o herói (tangente)
 // giro, altura e distância da câmera em cada piso: ela fica do lado para onde ele vai, para se ver o rosto
@@ -26,9 +26,10 @@ function destinoCamera() {
 function moveCamera(dt) {
   const it = montagem.item, chave = it ? it.tipo + (it.nome || '') + it.a : state === 'over' && stateT >= 40 ? 'coração' : state, novo = chave !== chaveCam, vinha = chaveCam; chaveCam = chave; if (state === 'play') lado3 = mix(lado3, hero.dir, 1 - Math.exp(-dt * 1.6));
   if (it && it.tipo === 'logo' || state === 'win' && winData && winData.fimT >= 0) { cameraLogo(it ? quadroVideo() : LOGO.a + 200); visao.pronta = false; return; }
-  CAM.cima = [0, 1, 0]; const d = destinoCamera(); d.giro += visao.giro; d.sobe += visao.sobe; d.dist *= visao.zoom; CAM.raio = d.raio;
+  CAM.cima = [0, 1, 0]; const d = destinoCamera(), base = d.giro; d.giro += visao.giro; d.sobe += visao.sobe; d.dist *= visao.zoom; CAM.raio = d.raio;
   let corta = novo || !visao.pronta; if (corta && state === 'play' && !it && !visao.geral && vinha.startsWith('closemaos')) { Object.assign(CAM, { alvo: V.soma(d.alvo, [-1.5, 1.4, 0]), dist: d.dist * 1.9, giro: d.giro - 0.5, sobe: d.sobe + 0.16, tan: d.tan }); corta = false; }     // a fase começa: a câmera desce até o herói
-  const f = corta ? 1 : 1 - Math.exp(-dt * (visao.arrasto ? Math.max(12, d.vel) : d.vel)), fy = corta ? 1 : 1 - Math.exp(-dt * d.vel * 1.5); for (const k of ['dist', 'giro', 'sobe', 'tan']) CAM[k] = mix(CAM[k], d[k], f); CAM.alvo = [mix(CAM.alvo[0], d.alvo[0], f), mix(CAM.alvo[1], d.alvo[1], fy), mix(CAM.alvo[2], d.alvo[2], f)]; visao.pronta = true;
+  const f = corta ? 1 : 1 - Math.exp(-dt * (visao.arrasto ? Math.max(12, d.vel) : d.vel)), fy = corta ? 1 : 1 - Math.exp(-dt * d.vel * 1.5); CAM.frente = mix(CAM.frente, base, corta ? 1 : 1 - Math.exp(-dt * d.vel)); for (const k of ['dist', 'giro', 'sobe', 'tan']) CAM[k] = mix(CAM[k], d[k], f); CAM.alvo = [mix(CAM.alvo[0], d.alvo[0], f), mix(CAM.alvo[1], d.alvo[1], fy), mix(CAM.alvo[2], d.alvo[2], f)]; visao.pronta = true;
+  CAM.solta = it && it.tipo === 'geral' || state === 'win'; CAM.casa = V.soma(CAM.alvo, [Math.sin(CAM.frente) * CAM.dist, 0, Math.cos(CAM.frente) * CAM.dist]);      // onde a câmera estaria sem o arrasto: é para lá que os atores se voltam
   const cs = Math.cos(CAM.sobe), t = treme3 * 0.12; CAM.olho = V.soma(CAM.alvo, [Math.sin(CAM.giro) * cs * CAM.dist + Math.sin(cena.t * 71) * t, Math.sin(CAM.sobe) * CAM.dist + Math.sin(cena.t * 83) * t, Math.cos(CAM.giro) * cs * CAM.dist]);
 }
 // golpes, quedas e o raio sacodem a câmera

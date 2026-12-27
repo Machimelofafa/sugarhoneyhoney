@@ -1,12 +1,12 @@
 // ===================================================================
 // O que não é a fase: planos fechados da montagem, a faixa dos olhos, o coração do fim de jogo, o letreiro 3D e o placar da tela
 // ===================================================================
-// ---------- planos fechados: os quadros reais em blocos, com a pessoa separada do fundo ----------
-const FORA = 9, FORA_Y = 7, ZQ = 0.02;                        // blocos espelhados em volta do quadro; passo da profundidade
-let closesPx = null, closesZ = null, olhosPx = null, olhosZ = null, blocos3 = null, chaveClose = '', fios3 = null;
+// ---------- planos fechados: os quadros reais, ponto por ponto, com a pessoa em volume na frente do fundo ----------
+const FORA = 18, FORA_Y = 10;                                  // pontos espelhados em volta do quadro
+let closesPx = null, closesZ = null, olhosPx = null, olhosZ = null, chaveClose = '', fios3 = null;
 async function carregarPlanos() {
   const [cz, oz] = await Promise.all([A.relevo.closes_z, A.relevo.olhos_z].map(imagem)); for (let i = 0; i < 200 && !(closesImg && olhosImg); i++) await new Promise(r => setTimeout(r, 25)); closesPx = bytes(closesImg); olhosPx = bytes(olhosImg); closesZ = bytes(cz); olhosZ = bytes(oz);
-  blocos3 = novoVox(26000, true); const m = new Malha().pinta(MAT.laca, '#d4000f', 236); m.caixa(-16, -0.175, -0.7, 16, 0.175, 0.55, 0.09); fios3 = m.pronta();
+  const m = new Malha().pinta(MAT.laca, '#d4000f', 236); m.caixa(-16, -0.175, -0.7, 16, 0.175, 0.55, 0.09); fios3 = m.pronta();
 }
 // a borda preta da tela da TV aparece nos blocos da beirada de alguns planos: quantas colunas e linhas são ela
 const molduras = {};
@@ -17,13 +17,15 @@ function molduraDe(nome) {
   const conta = v => { const dentro = (v[4] + v[5] + v[6] + v[7]) / 4; let n = 0; for (let i = 0; i < 4; i++) if (v[i] < dentro * 0.5) n = i + 1; return n; };
   return molduras[nome] = { e: conta(col), d: conta(Array.from(col).reverse()), b: Math.min(2, conta(Array.from(lin).reverse())) };
 }
-// superfície de blocos: alt(i, j) = altura em unidades ou −1 (vazio); base: z do pé; cada bloco desce até o vizinho mais baixo
-function relevoVox(v, nx, ny, alt, base, cor, w, h, sobra, ox, oy) {
-  const em = (i, j) => i < 0 || j < 0 || i >= nx || j >= ny ? -1 : alt(i, j), liso = (i, j, z) => { const q = em(i, j); return q < 0 ? z - 0.35 : q; };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const z = alt(i, j); if (z < 0) continue; const e = em(i - 1, j), d = em(i + 1, j), c = em(i, j - 1), b = em(i, j + 1), fora = e < 0 || d < 0 || c < 0 || b < 0, m = fora ? z - sobra(z) : Math.min(e, d, c, b, z) - ZQ * 2;
-    const n = V.norma([(liso(i - 1, j, z) - liso(i + 1, j, z)) / (2 * w), (liso(i, j + 1, z) - liso(i, j - 1, z)) / (2 * h), 1]), o = cor(i, j); poeVox(v, i + ox, oy - j, Math.round((base + z) / ZQ), Math.max(1, Math.round((z - m) / ZQ)), o[0], o[1], o[2], 255, n[0], n[1], n[2], 1);
-  }
+// Pessoa e fundo são duas cascas com a mesma folha: a pessoa à esquerda, o fundo à direita. Medidas em centésimos do palco (E3 = metade)
+const plano3 = { pessoa: {}, fundo: {}, tex: null, L: 0, A: 0 }, E3 = 0.02;
+function folhaPlano(L, A, dados) {
+  const p = plano3; if (!p.tex || p.L !== L || p.A !== A) { if (p.tex) gl.deleteTexture(p.tex); p.tex = textura({ w: L, h: A, dados }); p.L = L; p.A = A; } else { gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, dados); }
+}
+function relevoFilmado(alvo, nx, ny, alt, base, sobra, w, h, ox, oy, u0) {      // alt(i, j): altura na frente do pé, ou −1 (vazio)
+  const W = nx + 2, n = W * (ny + 2), em = new Uint8Array(n), f = new Float32Array(n), t = new Float32Array(n), c = novaCasca();
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const z = alt(i, j), k = (j + 1) * W + i + 1; if (z < 0) continue; em[k] = 1; f[k] = (base + z) / w; t[k] = (base + z - sobra(z)) / w; }
+  casca(c, nx, ny, em, [f, t], (x, y, z) => [(x + ox - 0.5) * w / E3, (oy + 0.5 - y) * h / E3, z * w / E3], u0, 0, null, false); enviaCasca(c, alvo);
 }
 const RASO = { rosto: 0.42, rosto2: 0.42, surpresa: 0.75, casal: 0.8 };             // de perfil o relevo cheio entorta o rosto
 function montaClose() {
@@ -32,22 +34,23 @@ function montaClose() {
   // atrás da pessoa, cada linha do fundo continua de um lado ao outro
   const fundo = new Uint8Array(nx * ny * 3); let ant = [6, 4, 14];
   for (let j = 0; j < ny; j++) { let i = 0, e = null; while (i < nx) { const o = cor(i, j); if (closesZ[o] < 6) { e = [closesPx[o], closesPx[o + 1], closesPx[o + 2]]; fundo.set(e, (j * nx + i) * 3); i++; continue; } let f = i; while (f < nx && closesZ[cor(f, j)] >= 6) f++; const d = f < nx ? [closesPx[cor(f, j)], closesPx[cor(f, j) + 1], closesPx[cor(f, j) + 2]] : null, a0 = e || d || ant, b0 = d || e || ant; for (let a = i; a < f; a++) { const t = (a - i + 1) / (f - i + 1); for (let c = 0; c < 3; c++) fundo[(j * nx + a) * 3 + c] = mix(a0[c], b0[c], t); } i = f; } if (e) ant = e; }
-  const b = blocos3; b.n = 0; const X = nx + 2 * FORA, Y = ny + 2 * FORA_Y, de = (i, j) => cor(vira(i - FORA, m.e, fx), vira(j - FORA_Y, 0, fy)), px = o => [closesPx[o], closesPx[o + 1], closesPx[o + 2]];
-  relevoVox(b, X, Y, (i, j) => { const z = closesZ[de(i, j)]; return z >= 6 ? z * alto : -1; }, 0, (i, j) => px(de(i, j)), w, h, z => 0.35 + z * 0.7, -FORA, FORA_Y);
-  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const f = (vira(j - FORA_Y, 0, fy) * nx + vira(i - FORA, m.e, fx)) * 3; poeVox(b, i - FORA, FORA_Y - j, -Math.round(3.4 / ZQ), 6, fundo[f], fundo[f + 1], fundo[f + 2], 255, 0, 0, 1, 0.9); }
-  enviaVox(b); return p;
+  const X = nx + 2 * FORA, Y = ny + 2 * FORA_Y, folha = new Uint8Array(X * 2 * Y * 4), espelho = (i, j) => [vira(i - FORA, m.e, fx), vira(j - FORA_Y, 0, fy)];
+  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const [a, b] = espelho(i, j), o = cor(a, b), f = (b * nx + a) * 3, t = (j * X * 2 + i) * 4; for (let c = 0; c < 3; c++) { folha[t + c] = closesPx[o + c]; folha[t + X * 4 + c] = fundo[f + c]; } folha[t + 3] = folha[t + X * 4 + 3] = 255; }
+  folhaPlano(X * 2, Y, folha); relevoFilmado(plano3.pessoa, X, Y, (i, j) => { const z = closesZ[cor(...espelho(i, j))]; return z >= 6 ? z * alto : -1; }, 0, z => 0.35 + z * 0.7, w, h, -FORA, FORA_Y, 0); relevoFilmado(plano3.fundo, X, Y, () => 0, -3.4, () => 0.1, w, h, -FORA, FORA_Y, X); return p;
 }
-function desenhaClose3d(passada) { if (!closesPx) return; const p = CL[montagem.item.nome], w = p.P[0] / 100, h = p.P[1] / 100, ny = p.ny; desenhaVox(blocos3, M4.poe([(p.F[0] + p.P[0] / 2 - 704) / 100, (529 - p.F[1] - p.P[1] / 2) / 100, -0.4]), [w, h, ZQ], passada, { rug: 0.75, passa: 0.35, bloco: 0.25, cor: 1 }, [1, 1, 1, 0.1]); }
+function desenhaPlano(m, passada, fundo) { const p = plano3; if (fundo) desenhaCasca(p.fundo, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0.25); desenhaCasca(p.pessoa, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0); }
+function desenhaClose3d(passada) { if (!closesPx) return; const p = CL[montagem.item.nome]; desenhaPlano(M4.poe([(p.F[0] + p.P[0] / 2 - 704) / 100, (529 - p.F[1] - p.P[1] / 2) / 100, -0.4], 0, E3), passada, true); }
 
 // ---------- a faixa dos olhos entre os dois fios vermelhos ----------
 let chaveOlhos = -1; const olhos3 = { y0: 0, y1: 0, f0: 0, f1: 0, sy: 1 };
 function montaOlhos(T) {
   const o = OLHOS, meio = (o.fio[0][0] + o.fio[1][1] + 1) / 2, abre = suave(T, 0, 26), topo = meio + (o.fio[0][0] - meio) * abre, base = meio + (o.fio[1][1] + 1 - meio) * abre, fio = o.fio[0][1] - o.fio[0][0] + 1; olhos3.f0 = (529 - topo - fio / 2) / 100; olhos3.f1 = (529 - base + fio / 2) / 100; olhos3.sy = Math.max(0.02, (base - topo - 2 * fio) / (o.y1 - o.y0)); olhos3.y0 = topo + fio;
-  const k = Math.floor(T / 90) % o.quadros.length; if (k === chaveOlhos) return; chaveOlhos = k; const b = blocos3; b.n = 0; chaveClose = ''; const L = olhosImg.width, em = (i, j) => ((k * o.ny + clamp(j, 0, o.ny - 1)) * L + (i < 0 ? -1 - i : i >= o.nx ? 2 * o.nx - 1 - i : i)) * 4;
-  relevoVox(b, o.nx + 12, o.ny, (i, j) => olhosZ[em(i - 6, j)] / 255 * 1.15, 0, (i, j) => { const q = em(i - 6, j); return [olhosPx[q], olhosPx[q + 1], olhosPx[q + 2]]; }, o.px / 100, o.py / 100, () => 1.2, -6, 0); enviaVox(b);
+  const k = Math.floor(T / 90) % o.quadros.length; if (k === chaveOlhos) return; chaveOlhos = k; chaveClose = ''; const L = olhosImg.width, X = o.nx + 12, folha = new Uint8Array(X * o.ny * 4), em = (i, j) => ((k * o.ny + j) * L + (i < 0 ? -1 - i : i >= o.nx ? 2 * o.nx - 1 - i : i)) * 4;
+  for (let j = 0; j < o.ny; j++) for (let i = 0; i < X; i++) { const q = em(i - 6, j), t = (j * X + i) * 4; for (let c = 0; c < 3; c++) folha[t + c] = olhosPx[q + c]; folha[t + 3] = 255; }
+  folhaPlano(X, o.ny, folha); relevoFilmado(plano3.pessoa, X, o.ny, (i, j) => olhosZ[em(i - 6, j)] / 255 * 1.15, 0, () => 1.2, o.px / 100, o.py / 100, -6, 0, 0);
 }
 function desenhaOlhos3d(passada) {
-  if (!olhosPx) return; const o = OLHOS, e = olhos3; desenhaVox(blocos3, M4.poe([(o.ox + o.px / 2 - 704) / 100, (529 - e.y0 - (o.oy + o.py / 2) * e.sy) / 100, -1.7]), [o.px / 100, o.py / 100 * e.sy, ZQ], passada, { rug: 0.7, passa: 0.35, bloco: 0.25, cor: 1 }, [1, 1, 1, 0.1]);
+  if (!olhosPx) return; const o = OLHOS, e = olhos3; desenhaPlano(M4.poe([(o.ox + o.px / 2 - 704) / 100, (529 - e.y0 - (o.oy + o.py / 2) * e.sy) / 100, -1.7], 0, [E3, E3 * e.sy, E3]), passada, false);
   desenhaMalha(fios3, M4.poe([0, e.f0, 0.25]), passada); desenhaMalha(fios3, M4.poe([0, e.f1, 0.25]), passada);
 }
 

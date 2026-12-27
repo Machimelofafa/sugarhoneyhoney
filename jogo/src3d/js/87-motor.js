@@ -15,24 +15,24 @@ function montarMotor() {
   PPROF = programa(TELA_CHEIA, `uniform sampler2D tZ; uniform vec2 uZ; out vec4 cor; void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2; float a = texelFetch(tZ, min(p, textureSize(tZ, 0) - 1), 0).r; cor = vec4(2. * uZ.x * uZ.y / (uZ.y + uZ.x - (a * 2. - 1.) * (uZ.y - uZ.x))); }`);
   // oclusão: quanto do entorno de cada ponto está tapado pelas coisas vizinhas
   PAO = programa(TELA_CHEIA, `
-uniform sampler2D tProf; uniform vec2 uTam; uniform vec2 uTan; out vec4 cor;
+uniform sampler2D tProf, tCor; uniform vec2 uTam; uniform vec2 uTan; out vec4 cor;      // o ator filmado (alfa 0) tapa os outros, mas não escurece: a imagem dele já traz as sombras
 vec3 em(vec2 uv) { float d = textureLod(tProf, uv, 0.).r; return vec3((uv * 2. - 1.) * uTan * d, -d); }
 void main() {
   vec2 uv = gl_FragCoord.xy / uTam, e = 1. / uTam; vec3 p = em(uv); if (-p.z > 70.) { cor = vec4(1.); return; }
   vec3 a = em(uv + vec2(e.x, 0.)) - p, b = p - em(uv - vec2(e.x, 0.)), c = em(uv + vec2(0., e.y)) - p, d = p - em(uv - vec2(0., e.y)); vec3 N = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
   float g = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2831, o = 0., R = .75, r = R / (-p.z * uTan.y) * .5;
   for (int i = 0; i < 12; i++) { float k = (float(i) + .5) / 12., an = g + float(i) * 2.39996; vec2 q = uv + vec2(cos(an) * uTam.y / uTam.x, sin(an)) * r * sqrt(k); vec3 v = em(q) - p; float l2 = dot(v, v); o += max(0., dot(v, N) - .012 * -p.z * .12) / (l2 + .02) * smoothstep(1., 0., l2 / (R * R)) * .42; }
-  cor = vec4(clamp(1. - o / 12. * 2.6, 0., 1.));
+  cor = vec4(1. - clamp(o / 12. * 2.6, 0., 1.) * textureLod(tCor, uv, 0.).a);
 }`);
   PBORRA = programa(TELA_CHEIA, `uniform sampler2D tA, tProf; uniform vec2 uTam; out vec4 cor; void main() { vec2 e = 1. / vec2(textureSize(tA, 0)), uv = gl_FragCoord.xy / uTam; float d = textureLod(tProf, uv, 0.).r, s = 0., p = 0.; for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) { vec2 q = uv + (vec2(x, y) + .5) * e; float w = 1. / (.02 + abs(textureLod(tProf, q, 0.).r - d) / d * 12.); s += textureLod(tA, q, 0.).r * w; p += w; } float a = s / p; cor = vec4(mix(vec3(1.), vec3(a, a, a * .9 + .1), .92), 1.); }`);
   PCOPIA = programa(TELA_CHEIA, `uniform sampler2D tA; uniform vec2 uTam; out vec4 cor; void main() { cor = textureLod(tA, gl_FragCoord.xy / uTam, 0.); }`);
-  PDESCE = programa(TELA_CHEIA, `uniform sampler2D tA; uniform vec2 uTam; uniform float uCorta; out vec4 cor; void main() { vec2 uv = gl_FragCoord.xy / uTam, e = .75 / uTam; vec3 c = (textureLod(tA, uv + e * vec2(-1., -1.), 0.).rgb + textureLod(tA, uv + e * vec2(1., -1.), 0.).rgb + textureLod(tA, uv + e * vec2(-1., 1.), 0.).rgb + textureLod(tA, uv + e, 0.).rgb + 2. * textureLod(tA, uv, 0.).rgb) / 6.; if (uCorta > 0.) { c = min(c, vec3(14.)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uCorta, uCorta * 2.4, l); } cor = vec4(c, 1.); }`);
+  PDESCE = programa(TELA_CHEIA, `uniform sampler2D tA; uniform vec2 uTam; uniform float uCorta; out vec4 cor; void main() { vec2 uv = gl_FragCoord.xy / uTam, e = .75 / uTam; vec4 m = (textureLod(tA, uv + e * vec2(-1., -1.), 0.) + textureLod(tA, uv + e * vec2(1., -1.), 0.) + textureLod(tA, uv + e * vec2(-1., 1.), 0.) + textureLod(tA, uv + e, 0.) + 2. * textureLod(tA, uv, 0.)) / 6.; vec3 c = m.rgb; if (uCorta > 0.) { c = min(c, vec3(14.)); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uCorta, uCorta * 2.4, l) * m.a; } cor = vec4(c, 1.); }`);
   PSOBE = programa(TELA_CHEIA, `uniform sampler2D tA; uniform vec2 uTam; uniform float uK; out vec4 cor; void main() { vec2 uv = gl_FragCoord.xy / uTam, e = 1. / vec2(textureSize(tA, 0)); vec3 c = textureLod(tA, uv, 0.).rgb * 4.; for (int i = 0; i < 4; i++) { vec2 d = i < 2 ? vec2(float(i) * 2. - 1., 0.) : vec2(0., float(i) * 2. - 5.); c += 2. * textureLod(tA, uv + d * e, 0.).rgb; vec2 q = vec2(i % 2 == 0 ? -1. : 1., i < 2 ? -1. : 1.); c += textureLod(tA, uv + q * e, 0.).rgb; } cor = vec4(c / 16. * uK, 1.); }`);
   PFINAL = programa(TELA_CHEIA, `
 uniform sampler2D tA, tB; uniform vec2 uTam; uniform float uLinha, uBloom; uniform bool uTV; uniform vec4 uVeu; out vec4 cor;
 vec3 revela(vec3 x) { x *= .72; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 void main() {
-  vec2 p = gl_FragCoord.xy, uv = p / uTam; vec3 c = textureLod(tA, uv, 0.).rgb + textureLod(tB, uv, 0.).rgb * uBloom; c *= uGeral.y; vec2 q = uv - .5; c *= 1. - .55 * smoothstep(.25, .95, dot(q, q) * 2.1);
+  vec2 p = gl_FragCoord.xy, uv = p / uTam; vec4 m = textureLod(tA, uv, 0.); vec3 c = m.rgb + textureLod(tB, uv, 0.).rgb * uBloom; c *= uGeral.y; vec2 q = uv - .5; c *= 1. - .55 * smoothstep(.25, .95, dot(q, q) * 2.1) * m.a;
   float l = dot(c, vec3(.3, .55, .15)); c = max(vec3(0.), mix(vec3(l), c, 1.05)); c = revela(c); c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))) - .5) / 255.;
   if (uTV) { c = min(vec3(1.), c + .07 * textureLod(tB, uv, 0.).rgb); if (uLinha >= 2.) { float k = floor(uTam.y - p.y); if (mod(k, uLinha) >= uLinha - max(1., floor(uLinha * .38 + .5))) c *= .84; } }
   cor = vec4(mix(c, uVeu.rgb, uVeu.a), 1.);
@@ -79,7 +79,7 @@ function pintaCena(o) {
   const tela = (P, alvo, m, k) => { gl.bindFramebuffer(gl.FRAMEBUFFER, alvo.f || a.fb); gl.viewport(0, 0, alvo.w, alvo.h); const u = P.usa(); if (u.uTam) gl.uniform2f(u.uTam, alvo.w, alvo.h); if (m) for (const n in m) P.tex(n, m[n]); if (k) k(u); triangulao(); }, cheia = { f: a.fb, w, h };
   gl.disable(gl.DEPTH_TEST); gl.depthMask(false); const fino = finura > 1 && a.prof;
   if (fino || o.agua && a.prof) tela(PPROF, a.prof, { tZ: a.z }, u => gl.uniform2f(u.uZ, PERTO, LONGE));
-  if (fino) { tela(PAO, a.ao, { tProf: a.prof.t }, u => gl.uniform2f(u.uTan, CAM.tan * w / h, CAM.tan)); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); tela(PBORRA, cheia, { tA: a.ao.t, tProf: a.prof.t }); gl.disable(gl.BLEND); }
+  if (fino) { tela(PAO, a.ao, { tProf: a.prof.t, tCor: a.cor }, u => gl.uniform2f(u.uTan, CAM.tan * w / h, CAM.tan)); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ZERO); tela(PBORRA, cheia, { tA: a.ao.t, tProf: a.prof.t }); gl.disable(gl.BLEND); }
   if (o.agua) {
     if (fino) tela(PCOPIA, a.meia, { tA: a.cor }); gl.bindFramebuffer(gl.FRAMEBUFFER, a.fb); gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); const u = PAGUA.usa(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tSombra); PAGUA.tex('tMeia', a.meia.t); if (a.prof) PAGUA.tex('tProf', a.prof.t); gl.uniform1i(u.uReflete, fino ? 1 : 0); gl.bindVertexArray(agua3.vao); gl.drawElements(gl.TRIANGLES, agua3.n, gl.UNSIGNED_INT, 0);
   }
