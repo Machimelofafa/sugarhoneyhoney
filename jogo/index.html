@@ -254,17 +254,23 @@ function drawAgua(step) {
   }
   g.restore();
 }
-// fosso: cada chama (FOGO.slots, em 40-fase.js) desenha as colunas dela tiradas do passo do vídeo que lhe cabe agora
-function drawFogo(t) {
-  const L = A.layers.fire, col = quadrosPorColuna(t), fat = afinaFogo(col);
-  drawPeca('laje', Math.round(lajeMeio(t)) - 43, 0);
-  for (let c0 = 0; c0 < col.length;) {               // uma faixa por trecho de colunas no mesmo passo e na mesma altura
+// fosso: cada chama (FOGO.slots, em 40-fase.js) mostra as colunas dela tiradas do passo do vídeo que lhe cabe agora.
+// Devolve uma fatia por trecho de colunas no mesmo passo e na mesma altura: { k: passo, c0, n: colunas, f: altura }
+function fatiasDoFogo(t) {
+  const col = quadrosPorColuna(t), fat = afinaFogo(col), l = [];
+  for (let c0 = 0; c0 < col.length;) {
     let c1 = c0; while (c1 + 1 < col.length && col[c1 + 1] === col[c0] && fat[c1 + 1] === fat[c0]) c1++;
-    if (col[c0] >= 0) {
-      const p = PC['fogo.' + col[c0]], n = c1 - c0 + 1, pe = FOGO.y - L.y, f = fat[c0];
-      g.drawImage(pecasImg, p.sx + c0 * HX, p.sy, n * HX, pe * HY, L.x + c0, FOGO.y - pe * f, n, pe * f);
-    }
+    if (col[c0] >= 0) l.push({ k: col[c0], c0, n: c1 - c0 + 1, f: fat[c0] });
     c0 = c1 + 1;
+  }
+  return l;
+}
+function drawFogo(t) {
+  const L = A.layers.fire, pe = FOGO.y - L.y;
+  drawPeca('laje', Math.round(lajeMeio(t)) - 43, 0);
+  for (const { k, c0, n, f } of fatiasDoFogo(t)) {
+    const p = PC['fogo.' + k];
+    g.drawImage(pecasImg, p.sx + c0 * HX, p.sy, n * HX, pe * HY, L.x + c0, FOGO.y - pe * f, n, pe * f);
   }
 }
 // fora da fase (abertura e fim) o fogo e a laje seguem os 12 passos do vídeo, sem precisar deixar passagem
@@ -360,7 +366,7 @@ const OVX = 1408 / W, OVY = 1058 / H;    // px do quadro geral por célula do ce
 const ATLAS = A.atlas;
 const SP = ATLAS.sprites;
 const PXA = ATLAS.px;                    // px do quadro geral por px do atlas
-let atlasData = null, atlasPeso = null, atlasW = 0, atlasH = 0;
+let atlasData = null, atlasPeso = null, atlasRelevo = null, atlasW = 0, atlasH = 0;     // relevo: só na versão 3D (atlas_z.png)
 
 // Os recortes vêm de planos com luz diferente; aqui cada material (camisa, calça, pele, vestido) vai para a cor que tem
 // na visão geral (medida em referencia/fase_visao_geral.png). A troca é gradual, para não marcar fronteira.
@@ -424,16 +430,18 @@ function montarAnimacoes() {
   ANIM.duo = { duo: seq('duo') };
 }
 
-// área do bloco coberta por cada pixel do atlas, acumulada por bloco: r, g, b com peso, cobertura, soma dos pesos
-let blocos = new Float32Array(5 * 64 * 64);
+// área do bloco coberta por cada pixel do atlas, acumulada por bloco: r, g, b com peso, cobertura, soma dos pesos, relevo
+const NB = 6;
+let blocos = new Float32Array(NB * 64 * 64);
 const tiny = document.createElement('canvas');
 const tcx = tiny.getContext('2d');
 const macio = document.createElement('canvas'), mcx = macio.getContext('2d');
 
-// desenha o ator no canvas de saída. (xv, yv) = âncora em px do quadro geral; flip espelha; esc = tamanho do ator
-// (no alto da fase o herói aparece menor no vídeo); o bloco do mosaico não muda com o tamanho, como na abertura.
-function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
-  const s = SP[id]; if (!s || !atlasData) return;
+// refaz o mosaico do ator na grade fixa da tela, em `blocos` (o ator que cobre menos de 45% de um bloco não entra nele).
+// (xv, yv) = âncora em px do quadro geral; flip espelha; esc = tamanho do ator (no alto da fase o herói aparece menor no
+// vídeo); o bloco do mosaico não muda com o tamanho, como na abertura.
+function mosaico(id, xv, yv, flip, esc) {
+  const s = SP[id]; if (!s || !atlasData) return null;
   const sx = s.x, sy = s.y, w = s.w, h = s.h;
   const PXA = ATLAS.px * (esc || 1);
   const ax = flip ? w - s.ax : s.ax;
@@ -441,8 +449,8 @@ function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
   const bx0 = Math.floor(x0 / LX), by0 = Math.floor(y0 / LY);
   const bx1 = Math.ceil((x0 + w * PXA) / LX), by1 = Math.ceil((y0 + h * PXA) / LY);
   const nw = bx1 - bx0, nh = by1 - by0;
-  if (blocos.length < nw * nh * 5) blocos = new Float32Array(nw * nh * 5);
-  blocos.fill(0, 0, nw * nh * 5);
+  if (blocos.length < nw * nh * NB) blocos = new Float32Array(nw * nh * NB);
+  blocos.fill(0, 0, nw * nh * NB);
   for (let j = 0; j < h; j++) {
     const py0 = y0 + j * PXA, py1 = py0 + PXA;
     const r0 = Math.floor(py0 / LY), r1 = Math.floor((py1 - 1e-6) / LY);
@@ -453,23 +461,30 @@ function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
       const px0 = x0 + i * PXA, px1 = px0 + PXA;
       const c0 = Math.floor(px0 / LX), c1 = Math.floor((px1 - 1e-6) / LX);
       const aa = a / 255, pc = aa * atlasPeso[o >> 2], R = atlasData[o] * pc, G = atlasData[o + 1] * pc, B = atlasData[o + 2] * pc;
+      const z = atlasRelevo ? atlasRelevo[o >> 2] * aa : 0;
       for (let r = r0; r <= r1; r++) {
         const ov_y = Math.min(py1, (r + 1) * LY) - Math.max(py0, r * LY);
         for (let c = c0; c <= c1; c++) {
           const ar = ov_y * (Math.min(px1, (c + 1) * LX) - Math.max(px0, c * LX));
-          const k = ((r - by0) * nw + (c - bx0)) * 5;
-          blocos[k] += R * ar; blocos[k + 1] += G * ar; blocos[k + 2] += B * ar; blocos[k + 3] += aa * ar; blocos[k + 4] += pc * ar;
+          const k = ((r - by0) * nw + (c - bx0)) * NB;
+          blocos[k] += R * ar; blocos[k + 1] += G * ar; blocos[k + 2] += B * ar; blocos[k + 3] += aa * ar; blocos[k + 4] += pc * ar; blocos[k + 5] += z * ar;
         }
       }
     }
   }
+  return { bx0, by0, nw, nh };
+}
+const COBRE = 0.45 * LX * LY;
+// desenha o ator no canvas de saída
+function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
+  const m = mosaico(id, xv, yv, flip, esc); if (!m) return;
+  const { bx0, by0, nw, nh } = m;
   tiny.width = nw; tiny.height = nh;
-  const im = tcx.createImageData(nw, nh), d = im.data, area = LX * LY;
+  const im = tcx.createImageData(nw, nh), d = im.data;
   for (let k = 0; k < nw * nh; k++) {
-    const cover = blocos[k * 5 + 3] / area;
-    if (cover < 0.45) continue;
-    const inv = 1 / blocos[k * 5 + 4];
-    d[k * 4] = blocos[k * 5] * inv; d[k * 4 + 1] = blocos[k * 5 + 1] * inv; d[k * 4 + 2] = blocos[k * 5 + 2] * inv; d[k * 4 + 3] = 255;
+    if (blocos[k * NB + 3] < COBRE) continue;
+    const inv = 1 / blocos[k * NB + 4];
+    d[k * 4] = blocos[k * NB] * inv; d[k * 4 + 1] = blocos[k * NB + 1] * inv; d[k * 4 + 2] = blocos[k * NB + 2] * inv; d[k * 4 + 3] = 255;
   }
   tcx.putImageData(im, 0, 0);
   ctx.save();
@@ -1188,7 +1203,7 @@ const PAINEL = { entra: [230, 237, 245, 252] };
 const coracoesPainel = () => PAINEL.entra.filter(q => quadroVideo() >= q).length;
 
 // ===================================================================
-// Desenho dos planos da montagem no jogo 2D (o 3D encena os mesmos planos com os atores, em src3d/js/78-cenas.js)
+// Desenho dos planos da montagem (a versão 3D mostra os mesmos quadros em relevo, em src3d/js/83-atores3d.js e 87-saida3d.js)
 // ===================================================================
 const CLPOS = CLOSES.pos;
 let closesImg = null, logoImg = null;
@@ -1357,23 +1372,22 @@ function actorAlpha() {
   if (state === 'over') return stateT < 40 ? 1 - 0.7 * stateT / 40 : 0;
   return 0;
 }
-function drawActor(ctx, id, a, alfa, esc) {
-  desenharAtor(ctx, F, id, a.x * OVX, a.y * OVY, SP[id].f !== a.dir, alfa, esc);
+// quem aparece agora, de trás para a frente: { quem, id, x, y, flip, esc }
+function atoresEmCena() {
+  const de = (quem, id, a, esc) => ({ quem, id, x: a.x, y: a.y, flip: SP[id].f !== a.dir, esc: esc || 1 });
+  if (state === 'win') {
+    const it = montagem.item, k = it && it.tipo === 'duo' ? Math.min(DUO_FRAMES - 1, Math.floor(montagem.t / DUO_STEP)) : DUO_FRAMES - 1;
+    return [de('vil', villainSprite(), villain), { quem: 'duo', id: ANIM.duo.duo[k], x: girl.x, y: girl.y, flip: winData.side < 0, esc: 1 }];
+  }
+  const l = [de('girl', girlSprite(), girl), de('vil', villainSprite(), villain)];
+  const pisca = state === 'play' && (hero.inv > 0 && (hero.inv >> 2) % 2 || hero.state === 'burn' && (hero.burnT >> 1) % 2);
+  if (!hero.hidden && !pisca) l.push(de('hero', heroSprite(), hero, escHeroi(hero.y)));
+  return l;
 }
 function drawActors(ctx) {
   if (!atlasData) return;
   const al = actorAlpha(); if (al <= 0) return;
-  const it = montagem.item;
-  if (state === 'win') {
-    drawActor(ctx, villainSprite(), villain, al);
-    const k = it && it.tipo === 'duo' ? Math.min(DUO_FRAMES - 1, Math.floor(montagem.t / DUO_STEP)) : DUO_FRAMES - 1;
-    desenharAtor(ctx, F, ANIM.duo.duo[k], girl.x * OVX, girl.y * OVY, winData.side < 0, al);
-    return;
-  }
-  drawActor(ctx, girlSprite(), girl, al);
-  drawActor(ctx, villainSprite(), villain, al);
-  const pisca = state === 'play' && (hero.inv > 0 && (hero.inv >> 2) % 2 || hero.state === 'burn' && (hero.burnT >> 1) % 2);
-  if (!hero.hidden && !pisca) drawActor(ctx, heroSprite(), hero, al, escHeroi(hero.y));
+  for (const a of atoresEmCena()) desenharAtor(ctx, F, a.id, a.x * OVX, a.y * OVY, a.flip, al, a.esc);
 }
 function drawHud() {
   drawHearts(0, state === 'intro' ? 4 : hero.hp);

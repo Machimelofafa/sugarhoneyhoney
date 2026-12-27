@@ -7,8 +7,9 @@ até o raio abrir um vão entre ele e a moça.
 **Jogar:** https://machimelofafa.github.io/sugarhoneyhoney/
 
 **Versão 3D:** botão "Jogar em 3D" na tela inicial, ou https://machimelofafa.github.io/sugarhoneyhoney/3d/
-A mesma fase e as mesmas regras, com cenário e personagens modelados em estilo de quadrinho (contorno de nanquim,
-sombra em degraus, rosto pintado). Precisa de um navegador com WebGL 2.
+É o mesmo jogo, com a mesma arte e os mesmos atores, em volume: os quadros do vídeo viram corpos feitos dos blocos do
+mosaico, e o cenário da abertura é projetado sobre planos de profundidade. De frente a imagem é a do original; quando a
+câmera sai do lugar, aparece o relevo. Precisa de um navegador com WebGL 2.
 
 ## Controles
 
@@ -24,8 +25,8 @@ sombra em degraus, rosto pintado). Precisa de um navegador com WebGL 2.
 | M | som |
 | Enter | pula a montagem |
 
-Na versão 3D, V ou o botão "Visão geral" mostra a fase inteira, arrastar gira a câmera, a roda do mouse aproxima e
-dois cliques voltam ao normal.
+Na versão 3D a câmera acompanha o herói de leve; V ou o botão "Câmera de perto" vai para trás do ombro dele, arrastar
+gira a câmera, a roda do mouse aproxima e dois cliques voltam ao normal.
 
 No celular aparecem botões na tela.
 
@@ -38,8 +39,8 @@ embutidos no arquivo.
 - `jogo/src/` — casca HTML e módulos JavaScript (`NN-*.js`, concatenados em ordem).
 - `jogo/atlas/`, `jogo/cenario.json` — assets extraídos do vídeo.
 - `jogo/ferramentas/hd/` — monta o cenário a partir dos quadros de `referencia/` (não precisa do vídeo).
-- `jogo/src3d/` — cenário, atores, câmera e saída da versão 3D; a lógica vem dos mesmos módulos de `jogo/src/js/`.
-- `jogo/ferramentas/3d/` — esculpe os modelos por código e gera `jogo/atlas/modelos3d/`.
+- `jogo/src3d/` — a saída da versão 3D (WebGL puro) e a câmera; todo o resto vem dos mesmos módulos de `jogo/src/js/`.
+- `jogo/ferramentas/relevo/` — mede o relevo dos atores nos próprios quadros e a profundidade do cenário.
 - `jogo/montar.py` — gera `jogo/index.html` e `jogo/3d/index.html` a partir de tudo isso.
 - `jogo/ferramentas/` — scripts de extração do vídeo e testes de percurso.
 - `qa/` — relatório e capturas de teste.
@@ -66,11 +67,6 @@ cd jogo && python3 montar.py
 Todo push na `main` publica `jogo/index.html` e `jogo/3d/index.html` no GitHub Pages pelo workflow
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml). Lembre de rodar `montar.py` e commitar os dois
 arquivos gerados antes do push.
-
-## Créditos de terceiros
-
-A versão 3D usa [three.js](https://threejs.org) e meshoptimizer (licença MIT). O letreiro em relevo parte dos contornos
-da fonte Archivo Black (SIL Open Font License 1.1).
 
 ## Aviso
 

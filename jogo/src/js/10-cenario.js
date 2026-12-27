@@ -57,17 +57,23 @@ function drawAgua(step) {
   }
   g.restore();
 }
-// fosso: cada chama (FOGO.slots, em 40-fase.js) desenha as colunas dela tiradas do passo do vídeo que lhe cabe agora
-function drawFogo(t) {
-  const L = A.layers.fire, col = quadrosPorColuna(t), fat = afinaFogo(col);
-  drawPeca('laje', Math.round(lajeMeio(t)) - 43, 0);
-  for (let c0 = 0; c0 < col.length;) {               // uma faixa por trecho de colunas no mesmo passo e na mesma altura
+// fosso: cada chama (FOGO.slots, em 40-fase.js) mostra as colunas dela tiradas do passo do vídeo que lhe cabe agora.
+// Devolve uma fatia por trecho de colunas no mesmo passo e na mesma altura: { k: passo, c0, n: colunas, f: altura }
+function fatiasDoFogo(t) {
+  const col = quadrosPorColuna(t), fat = afinaFogo(col), l = [];
+  for (let c0 = 0; c0 < col.length;) {
     let c1 = c0; while (c1 + 1 < col.length && col[c1 + 1] === col[c0] && fat[c1 + 1] === fat[c0]) c1++;
-    if (col[c0] >= 0) {
-      const p = PC['fogo.' + col[c0]], n = c1 - c0 + 1, pe = FOGO.y - L.y, f = fat[c0];
-      g.drawImage(pecasImg, p.sx + c0 * HX, p.sy, n * HX, pe * HY, L.x + c0, FOGO.y - pe * f, n, pe * f);
-    }
+    if (col[c0] >= 0) l.push({ k: col[c0], c0, n: c1 - c0 + 1, f: fat[c0] });
     c0 = c1 + 1;
+  }
+  return l;
+}
+function drawFogo(t) {
+  const L = A.layers.fire, pe = FOGO.y - L.y;
+  drawPeca('laje', Math.round(lajeMeio(t)) - 43, 0);
+  for (const { k, c0, n, f } of fatiasDoFogo(t)) {
+    const p = PC['fogo.' + k];
+    g.drawImage(pecasImg, p.sx + c0 * HX, p.sy, n * HX, pe * HY, L.x + c0, FOGO.y - pe * f, n, pe * f);
   }
 }
 // fora da fase (abertura e fim) o fogo e a laje seguem os 12 passos do vídeo, sem precisar deixar passagem

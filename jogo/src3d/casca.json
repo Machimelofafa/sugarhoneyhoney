@@ -1,0 +1,34 @@
+[
+ [
+  "<title>Jogo da Despedida</title>",
+  "<title>Jogo da Despedida em 3D</title>"
+ ],
+ [
+  "#palco { position: relative; display: flex; max-width: 100%; }\n",
+  "#palco { position: relative; display: flex; max-width: 100%; }\n/* a cena sai no WebGL; por cima, transparente, a tela dos textos e do toque */\n#gl { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }\n#palco #screen { position: relative; background: transparent; cursor: grab; }\n#palco #screen:active { cursor: grabbing; }\n#carga { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: var(--bg); color: var(--arrow); font-size: 18px; letter-spacing: .06em; }\n#carga a { color: var(--ink); }\n.toggles { flex-wrap: wrap; justify-content: center; }\n.bar a {\n  font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; color: var(--muted);\n  background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px;\n}\n.bar a:focus-visible { outline: 2px solid var(--arrow); outline-offset: 2px; }\n"
+ ],
+ [
+  "    <canvas id=\"screen\"",
+  "    <canvas id=\"gl\" width=\"340\" height=\"238\" aria-hidden=\"true\"></canvas>\n    <canvas id=\"screen\""
+ ],
+ [
+  "    <a id=\"b3d\" href=\"3d/index.html\">Jogar em 3D</a>\n",
+  ""
+ ],
+ [
+  "<b>P</b> pausa</span>",
+  "<b>P</b> pausa · <b>V</b> ou arrastar: câmera</span>"
+ ],
+ [
+  "      <button id=\"bCrt\"",
+  "      <button id=\"bVista\" type=\"button\" aria-pressed=\"false\">Câmera de perto</button>\n      <button id=\"bCrt\""
+ ],
+ [
+  "<button id=\"bFull\" type=\"button\">Tela cheia</button>\n",
+  "<button id=\"bFull\" type=\"button\">Tela cheia</button>\n      <a href=\"../index.html\">Jogo original</a>\n"
+ ],
+ [
+  "<script id=\"cenario\"",
+  "<div id=\"carga\">carregando</div>\n\n<script id=\"cenario\""
+ ]
+]

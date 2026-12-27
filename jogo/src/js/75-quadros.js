@@ -49,23 +49,22 @@ function actorAlpha() {
   if (state === 'over') return stateT < 40 ? 1 - 0.7 * stateT / 40 : 0;
   return 0;
 }
-function drawActor(ctx, id, a, alfa, esc) {
-  desenharAtor(ctx, F, id, a.x * OVX, a.y * OVY, SP[id].f !== a.dir, alfa, esc);
+// quem aparece agora, de trás para a frente: { quem, id, x, y, flip, esc }
+function atoresEmCena() {
+  const de = (quem, id, a, esc) => ({ quem, id, x: a.x, y: a.y, flip: SP[id].f !== a.dir, esc: esc || 1 });
+  if (state === 'win') {
+    const it = montagem.item, k = it && it.tipo === 'duo' ? Math.min(DUO_FRAMES - 1, Math.floor(montagem.t / DUO_STEP)) : DUO_FRAMES - 1;
+    return [de('vil', villainSprite(), villain), { quem: 'duo', id: ANIM.duo.duo[k], x: girl.x, y: girl.y, flip: winData.side < 0, esc: 1 }];
+  }
+  const l = [de('girl', girlSprite(), girl), de('vil', villainSprite(), villain)];
+  const pisca = state === 'play' && (hero.inv > 0 && (hero.inv >> 2) % 2 || hero.state === 'burn' && (hero.burnT >> 1) % 2);
+  if (!hero.hidden && !pisca) l.push(de('hero', heroSprite(), hero, escHeroi(hero.y)));
+  return l;
 }
 function drawActors(ctx) {
   if (!atlasData) return;
   const al = actorAlpha(); if (al <= 0) return;
-  const it = montagem.item;
-  if (state === 'win') {
-    drawActor(ctx, villainSprite(), villain, al);
-    const k = it && it.tipo === 'duo' ? Math.min(DUO_FRAMES - 1, Math.floor(montagem.t / DUO_STEP)) : DUO_FRAMES - 1;
-    desenharAtor(ctx, F, ANIM.duo.duo[k], girl.x * OVX, girl.y * OVY, winData.side < 0, al);
-    return;
-  }
-  drawActor(ctx, girlSprite(), girl, al);
-  drawActor(ctx, villainSprite(), villain, al);
-  const pisca = state === 'play' && (hero.inv > 0 && (hero.inv >> 2) % 2 || hero.state === 'burn' && (hero.burnT >> 1) % 2);
-  if (!hero.hidden && !pisca) drawActor(ctx, heroSprite(), hero, al, escHeroi(hero.y));
+  for (const a of atoresEmCena()) desenharAtor(ctx, F, a.id, a.x * OVX, a.y * OVY, a.flip, al, a.esc);
 }
 function drawHud() {
   drawHearts(0, state === 'intro' ? 4 : hero.hp);

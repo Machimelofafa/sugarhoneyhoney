@@ -37,17 +37,21 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   o trecho que se repete na música).
 - `ferramentas/teste-percurso.js` — percurso automático (fogo → escada → esteira → luta → jacaré → rolante → abraço)
   para colar no console; `ferramentas/grava.js` grava esse percurso em PNGs para conferir glitches.
-- `3d/index.html` — a versão 3D, também num arquivo só e **gerada** pelo `montar.py`. Junta os módulos comuns de `src/js`
-  (`30 40 50 60 65 67 70 84 90`) com os de `src3d/js`: `00-base3d` escala e dados · `71-modelos` tinta de quadrinho e contorno · `72-poses` poses e esqueleto · `73-cenario` fase modelada · `74-efeitos` água, fogo, raio, cacos, luzes ·
-  `76-atores3d` estado → pose e profundidade · `77-rosto` expressões e pintura do rosto · `78-cenas` câmera e planos da montagem · `82-saida3d` contorno, brilho, HUD ·
-  `99-main3d` laço. Um módulo comum não pode usar nada que só exista em um dos lados.
-- `ferramentas/3d/` — `npm install` e depois `node esculpir.mjs hero|vil|girl|croc` (modelos, em `atlas/modelos3d/`),
-  `node logo.mjs <archivo-black.woff>` (contornos do letreiro) e `node vendor.mjs` (three.js reduzido, em `src3d/vendor/`).
-- Rostos da versão 3D: cada ator tem uma cabeça só, esculpida em `cabeca.mjs` com a boca entreaberta. `77-rosto` a deforma
-  por canais (mandíbula, cantos da boca, "ó", lábios, sobrancelhas, pálpebras); uma expressão em `EXPR` é um punhado de
-  valores nesses canais, e uma passa para a outra sem corte. A moça tem mais dois canais, para o balanço do cabelo.
-- Planos fechados da versão 3D (`PLANOS`, em `78-cenas`): cada um segue os quadros do vídeo por quadros-chave
-  (`chave`, `chaveRosto`), com `u` de 0 a 1 ao longo do plano.
+- `3d/index.html` — a versão 3D, também num arquivo só e **gerada** pelo `montar.py`. É o mesmo jogo: usa os mesmos dados e
+  todos os módulos de `src/js`, menos `85-saida` e `99-main`, trocados pelos de `src3d/js`: `81-gl` base do WebGL 2 e a conta
+  da profundidade · `82-cenario3d` cenário e peças (fogo, laje, jacaré, grade, corações, raio) · `83-atores3d` atores, planos
+  fechados, olhos e coração do fim · `86-camera` · `87-saida3d` quadro final e filtro de TV · `99-main3d` laço, arrastar e
+  ganchos de teste. `src3d/casca.json` diz o que muda na página em relação a `src/shell-topo.html`.
+- Como a versão 3D fica igual ao original: cada ponto da tela ganha uma profundidade e vai para a reta que sai da câmera de
+  referência até ele (`mundo()`, em `81-gl`). Vista dessa câmera, a cena é o quadro original, não importa a profundidade; as
+  cores são a placa e os quadros do vídeo projetados da mesma câmera, sem luz nem material novos. A ordem de quem cobre quem é
+  a do original (`uFrente`). Mexeu na aparência? Mexa no original: as duas mudam juntas.
+- `ferramentas/relevo/` — o que a versão 3D tem a mais, tudo tirado das imagens de `atlas/`. `relevo.py` mede o relevo dos
+  atores e dos planos fechados (contorno, partes do corpo e, nos rostos, a malha do MediaPipe) e grava `atlas_z.png`,
+  `closes_z.png` e `olhos_z.png`; `cenario.py` reparte a placa em planos e refaz o que está atrás das peças soltas (`mapa3d.png`,
+  `fundo3d.webp`, `pecas_z.png`, `planos3d.json`). Rode de novo se `atlas/` mudar. Pede Python 3.12 com numpy, scipy, pillow e
+  mediapipe 0.10.21.
+- `ferramentas/compara-3d.js` — põe as duas versões nas mesmas cenas, com a câmera de frente, e diz a diferença média de cor.
 - `antigo/` — a versão com atores desenhados à mão, só de referência.
 
 Teclas: ← → andar · Z ou ↑ pular · ↓ abaixar · X soco (e dar a mão) · C chute · P pausa · T filtro de TV · M som.

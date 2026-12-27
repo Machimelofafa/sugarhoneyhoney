@@ -46,20 +46,17 @@ html = casca.replace('__CENARIO__', dados) + "\n<script>\n(() => {\n'use strict'
 print('index.html:', len(html), 'bytes')
 
 # ---------- versão 3D: 3d/index.html ----------
-# A lógica é a mesma (os módulos de src/js listados aqui); cenário, atores, câmera e saída são os de src3d/js.
-# De dados, só o que ela usa: contorno das chamas e do jacaré, tempos dos planos, letreiros, modelos e a música.
+# É o mesmo jogo, com os mesmos dados e módulos; só a saída muda (85-saida e 99-main dão lugar aos módulos de src3d/js).
+# De dados, ela leva a mais o relevo dos atores e do cenário (ferramentas/relevo/).
 s3 = aqui / 'src3d'
-comuns = ('30-audio', '40-fase', '50-heroi', '60-inimigos', '65-montagem', '67-letreiros', '70-logica', '84-textos', '90-entrada')
-dados3 = {
-    'pal': cenario['pal'], 'layers': cenario['layers'], 'closes': {'planos': {k: {'a': v['a'], 'b': v['b']} for k, v in closes['planos'].items()}},
-    'logo': {'a': logo['a']}, 'creditos': cenario['creditos'],
-    'modelos': {k: json.loads((at / 'modelos3d' / f'{k}.json').read_text(encoding='utf-8')) for k in ('hero', 'vil', 'girl', 'croc')},   # ferramentas/3d/esculpir.mjs
-    'logo3d': json.loads((at / 'modelos3d' / 'logo.json').read_text(encoding='utf-8')),                                              # ferramentas/3d/logo.mjs
-}
-if musica: dados3['musica'] = cenario['musica']
-mods = sorted([aqui / 'src' / 'js' / f'{n}.js' for n in comuns] + list((s3 / 'js').glob('[0-9]*.js')), key=lambda p: p.name)
-html = ((s3 / 'shell.html').read_text(encoding='utf-8').replace('__DADOS__', json.dumps(dados3, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/'))
-        + '<script>\n' + (s3 / 'vendor' / 'tres.min.js').read_text(encoding='utf-8') + '\n</script>\n'
-        + "<script>\n(() => {\n'use strict';\n" + '\n'.join(p.read_text(encoding='utf-8') for p in mods) + '\n})();\n</script>\n')
+cenario['relevo'] = {k: dataurl(at / f'{k}.png', 'image/png') for k in ('atlas_z', 'closes_z', 'olhos_z', 'pecas_z')}
+cenario['relevo'] |= {'mapa': dataurl(at / 'mapa3d.png', 'image/png'), 'fundo': dataurl(at / 'fundo3d.webp', 'image/webp'), 'planos': json.loads((at / 'planos3d.json').read_text(encoding='utf-8'))}
+trocas = json.loads((s3 / 'casca.json').read_text(encoding='utf-8'))      # o que muda na página: [trecho do original, trecho novo]
+for de, para in trocas:
+    assert casca.count(de) == 1, f'casca.json: trecho não encontrado (ou repetido) em shell-topo.html: {de!r}'
+    casca = casca.replace(de, para)
+mods = sorted([p for p in (aqui / 'src' / 'js').glob('[0-9]*.js') if p.stem not in ('85-saida', '99-main')] + list((s3 / 'js').glob('[0-9]*.js')), key=lambda p: p.name)
+dados = json.dumps(cenario, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/')
+html = casca.replace('__CENARIO__', dados) + "\n<script>\n(() => {\n'use strict';\n" + '\n'.join(p.read_text(encoding='utf-8') for p in mods) + "\n})();\n</script>\n"
 (aqui / '3d').mkdir(exist_ok=True); (aqui / '3d' / 'index.html').write_text(html, encoding='utf-8')
 print('3d/index.html:', len(html), 'bytes')

@@ -1,5 +1,5 @@
 // ===================================================================
-// Desenho dos planos da montagem no jogo 2D (o 3D encena os mesmos planos com os atores, em src3d/js/78-cenas.js)
+// Desenho dos planos da montagem (a versão 3D mostra os mesmos quadros em relevo, em src3d/js/83-atores3d.js e 87-saida3d.js)
 // ===================================================================
 const CLPOS = CLOSES.pos;
 let closesImg = null, logoImg = null;

@@ -10,7 +10,7 @@ const OVX = 1408 / W, OVY = 1058 / H;    // px do quadro geral por célula do ce
 const ATLAS = A.atlas;
 const SP = ATLAS.sprites;
 const PXA = ATLAS.px;                    // px do quadro geral por px do atlas
-let atlasData = null, atlasPeso = null, atlasW = 0, atlasH = 0;
+let atlasData = null, atlasPeso = null, atlasRelevo = null, atlasW = 0, atlasH = 0;     // relevo: só na versão 3D (atlas_z.png)
 
 // Os recortes vêm de planos com luz diferente; aqui cada material (camisa, calça, pele, vestido) vai para a cor que tem
 // na visão geral (medida em referencia/fase_visao_geral.png). A troca é gradual, para não marcar fronteira.
@@ -74,16 +74,18 @@ function montarAnimacoes() {
   ANIM.duo = { duo: seq('duo') };
 }
 
-// área do bloco coberta por cada pixel do atlas, acumulada por bloco: r, g, b com peso, cobertura, soma dos pesos
-let blocos = new Float32Array(5 * 64 * 64);
+// área do bloco coberta por cada pixel do atlas, acumulada por bloco: r, g, b com peso, cobertura, soma dos pesos, relevo
+const NB = 6;
+let blocos = new Float32Array(NB * 64 * 64);
 const tiny = document.createElement('canvas');
 const tcx = tiny.getContext('2d');
 const macio = document.createElement('canvas'), mcx = macio.getContext('2d');
 
-// desenha o ator no canvas de saída. (xv, yv) = âncora em px do quadro geral; flip espelha; esc = tamanho do ator
-// (no alto da fase o herói aparece menor no vídeo); o bloco do mosaico não muda com o tamanho, como na abertura.
-function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
-  const s = SP[id]; if (!s || !atlasData) return;
+// refaz o mosaico do ator na grade fixa da tela, em `blocos` (o ator que cobre menos de 45% de um bloco não entra nele).
+// (xv, yv) = âncora em px do quadro geral; flip espelha; esc = tamanho do ator (no alto da fase o herói aparece menor no
+// vídeo); o bloco do mosaico não muda com o tamanho, como na abertura.
+function mosaico(id, xv, yv, flip, esc) {
+  const s = SP[id]; if (!s || !atlasData) return null;
   const sx = s.x, sy = s.y, w = s.w, h = s.h;
   const PXA = ATLAS.px * (esc || 1);
   const ax = flip ? w - s.ax : s.ax;
@@ -91,8 +93,8 @@ function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
   const bx0 = Math.floor(x0 / LX), by0 = Math.floor(y0 / LY);
   const bx1 = Math.ceil((x0 + w * PXA) / LX), by1 = Math.ceil((y0 + h * PXA) / LY);
   const nw = bx1 - bx0, nh = by1 - by0;
-  if (blocos.length < nw * nh * 5) blocos = new Float32Array(nw * nh * 5);
-  blocos.fill(0, 0, nw * nh * 5);
+  if (blocos.length < nw * nh * NB) blocos = new Float32Array(nw * nh * NB);
+  blocos.fill(0, 0, nw * nh * NB);
   for (let j = 0; j < h; j++) {
     const py0 = y0 + j * PXA, py1 = py0 + PXA;
     const r0 = Math.floor(py0 / LY), r1 = Math.floor((py1 - 1e-6) / LY);
@@ -103,23 +105,30 @@ function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
       const px0 = x0 + i * PXA, px1 = px0 + PXA;
       const c0 = Math.floor(px0 / LX), c1 = Math.floor((px1 - 1e-6) / LX);
       const aa = a / 255, pc = aa * atlasPeso[o >> 2], R = atlasData[o] * pc, G = atlasData[o + 1] * pc, B = atlasData[o + 2] * pc;
+      const z = atlasRelevo ? atlasRelevo[o >> 2] * aa : 0;
       for (let r = r0; r <= r1; r++) {
         const ov_y = Math.min(py1, (r + 1) * LY) - Math.max(py0, r * LY);
         for (let c = c0; c <= c1; c++) {
           const ar = ov_y * (Math.min(px1, (c + 1) * LX) - Math.max(px0, c * LX));
-          const k = ((r - by0) * nw + (c - bx0)) * 5;
-          blocos[k] += R * ar; blocos[k + 1] += G * ar; blocos[k + 2] += B * ar; blocos[k + 3] += aa * ar; blocos[k + 4] += pc * ar;
+          const k = ((r - by0) * nw + (c - bx0)) * NB;
+          blocos[k] += R * ar; blocos[k + 1] += G * ar; blocos[k + 2] += B * ar; blocos[k + 3] += aa * ar; blocos[k + 4] += pc * ar; blocos[k + 5] += z * ar;
         }
       }
     }
   }
+  return { bx0, by0, nw, nh };
+}
+const COBRE = 0.45 * LX * LY;
+// desenha o ator no canvas de saída
+function desenharAtor(ctx, F, id, xv, yv, flip, alfa, esc) {
+  const m = mosaico(id, xv, yv, flip, esc); if (!m) return;
+  const { bx0, by0, nw, nh } = m;
   tiny.width = nw; tiny.height = nh;
-  const im = tcx.createImageData(nw, nh), d = im.data, area = LX * LY;
+  const im = tcx.createImageData(nw, nh), d = im.data;
   for (let k = 0; k < nw * nh; k++) {
-    const cover = blocos[k * 5 + 3] / area;
-    if (cover < 0.45) continue;
-    const inv = 1 / blocos[k * 5 + 4];
-    d[k * 4] = blocos[k * 5] * inv; d[k * 4 + 1] = blocos[k * 5 + 1] * inv; d[k * 4 + 2] = blocos[k * 5 + 2] * inv; d[k * 4 + 3] = 255;
+    if (blocos[k * NB + 3] < COBRE) continue;
+    const inv = 1 / blocos[k * NB + 4];
+    d[k * 4] = blocos[k * NB] * inv; d[k * 4 + 1] = blocos[k * NB + 1] * inv; d[k * 4 + 2] = blocos[k * NB + 2] * inv; d[k * 4 + 3] = 255;
   }
   tcx.putImageData(im, 0, 0);
   ctx.save();
