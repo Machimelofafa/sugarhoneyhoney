@@ -8,8 +8,9 @@ até o raio abrir um vão entre ele e a moça.
 
 **Versão 3D:** botão "Jogar em 3D" na tela inicial, ou https://machimelofafa.github.io/sugarhoneyhoney/3d/
 É o mesmo jogo num palco 3D de verdade: o cenário da abertura foi modelado peça por peça, com luz, sombra, água que reflete e
-fogo com volume; os atores são os do próprio vídeo, quadro a quadro, com a cor exata de cada ponto e corpo de verdade (frente,
-costas e lados); e a câmera anda pela fase com o herói.
+fogo com volume; os atores são os do próprio vídeo, quadro a quadro, em alta resolução e com corpo de verdade (frente, costas e
+lados); e a câmera anda pela fase com o herói. A pose, a silhueta, a roupa e as cores vêm do vídeo; o que ele não guarda (rosto, mãos,
+dobras do tecido) foi completado por uma rede de imagem: é uma reconstituição, não o rosto real dos atores.
 Precisa de um navegador com WebGL 2.
 
 ## Controles
@@ -41,8 +42,8 @@ embutidos no arquivo.
 - `jogo/atlas/`, `jogo/cenario.json` — assets extraídos do vídeo.
 - `jogo/ferramentas/hd/` — monta o cenário a partir dos quadros de `referencia/` (não precisa do vídeo).
 - `jogo/src3d/` — a versão 3D (WebGL puro): palco, luz, atores filmados e câmera; as regras vêm dos mesmos módulos de `jogo/src/js/`.
-- `jogo/ferramentas/filmados/` — recorta os atores dos quadros do vídeo e dá corpo a eles para a versão 3D.
-- `jogo/ferramentas/relevo/` — dá relevo aos planos fechados, que são os quadros reais do vídeo.
+- `jogo/ferramentas/filmados/` — recorta os atores dos quadros do vídeo, amplia e dá corpo a eles para a versão 3D (as imagens prontas estão em `alta/`).
+- `jogo/ferramentas/relevo/` — mede o relevo dos planos fechados nos quadros do vídeo.
 - `jogo/montar.py` — gera `jogo/index.html` e `jogo/3d/index.html` a partir de tudo isso.
 - `jogo/ferramentas/` — scripts de extração do vídeo e testes de percurso.
 - `qa/` — relatório e capturas de teste.

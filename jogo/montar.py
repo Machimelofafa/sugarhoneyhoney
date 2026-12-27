@@ -50,9 +50,12 @@ print('index.html:', len(html), 'bytes')
 # De dados, ela troca a folha dos atores pelos quadros inteiros do vídeo com profundidade (ferramentas/filmados), o vídeo do letreiro final pelos
 # contornos das letras e leva a mais o relevo dos planos fechados e dos olhos (ferramentas/relevo/relevo.py).
 s3 = aqui / 'src3d'
-cenario['relevo'] = {k: dataurl(at / f'{k}.png', 'image/png') for k in ('closes_z', 'olhos_z')}
+cenario['relevo'] = {k: dataurl(at / f'{k}.png', 'image/png') for k in ('olhos_z',)}
 cenario['logo3d'] = json.loads((at / 'logo3d.json').read_text(encoding='utf-8'))
 cenario['filmados'] = {'cor': dataurl(s3 / 'filmados.webp', 'image/webp'), 'prof': dataurl(s3 / 'filmados_z.webp', 'image/webp'), 'q': json.loads((s3 / 'filmados.json').read_text(encoding='utf-8'))}
+cenario['chaves'] = {**json.loads((s3 / 'planos.json').read_text(encoding='utf-8')), 'c': json.loads((s3 / 'planos_corpos.json').read_text(encoding='utf-8')), **{k: dataurl(s3 / f'planos_{k}.webp', 'image/webp') for k in ('mov', 'z')},
+                     **{k: [dataurl(s3 / f'planos{n}{e}.webp', 'image/webp') for n in range(2)] for k, e in (('cor', ''), ('rec', '_rec'))}}      # as fotos vão em duas folhas de até 4096 px, o limite de muito celular
+cenario['closes']['img'] = dataurl(s3 / 'planos_fundo.webp', 'image/webp')      # os mesmos planos, sem as figuras pequenas da beira e da água
 cenario['atlas'].pop('img'); cenario['logo']['img'] = ''; cenario['hd'].pop('placa')
 trocas = json.loads((s3 / 'casca.json').read_text(encoding='utf-8'))      # o que muda na página: [trecho do original, trecho novo]
 for de, para in trocas:

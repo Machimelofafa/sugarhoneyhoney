@@ -43,7 +43,7 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   - `81-gl` base do WebGL 2, contas de vetor e matriz e a conta da luz · `82-malha` o modelador (caixas, placas com contorno
     qualquer, pisos, canos, panos) e os materiais · `83-palco` o palco inteiro, peça por peça: pisos, muro de pedra, escadas,
     plataforma, rio, cortina, esteira rolante, torre com a grade, alçapão, painéis de setas, placares e o teto que quebra ·
-    `84-filmados3d` os atores: qual quadro do vídeo aparece em cada instante, o corpo fechado de cada quadro e a cor exata dele ·
+    `84-filmados3d` os atores: qual quadro do vídeo aparece em cada instante e o corpo fechado e liso de cada quadro ·
     `85-atores3d` onde cada ator pisa, jacaré, corações, nuvens e estouros · `86-ambiente` céu, água com reflexo,
     fogo, faíscas, respingos e raio · `87-motor` a imagem: sombras, luz, cantos escurecidos, reflexo, brilho e cor final ·
     `88-camera` · `89-planos3d` planos fechados, olhos do título, coração que racha, letreiro do fim e placar da tela ·
@@ -51,19 +51,31 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   - As medidas saem do quadro geral da abertura: cada peça tem a coluna e a linha que ocupa nele e ganha uma profundidade
     (`xDe`, `yDe`, `noPalco`). 100 pontos do quadro geral valem 1 unidade em z = 0. Por isso a visão geral (tecla V) repete a
     composição do vídeo, e a câmera da fase pode andar por dentro dela.
-  - Os atores são os do vídeo: 69 quadros recortados e transformados em corpos fechados, com frente, costas e lados
-    (`src3d/filmados.webp` cor, `filmados_z.webp` profundidade da frente e das costas, `filmados.json` onde está cada peça). De
-    frente, cada ponto sai na tela com a cor do quadro (a luz do palco não repinta; só entram a sombra do cenário, o clarão do fogo e
-    dos golpes). O que o vídeo não mostra (lados, costas, o que ficou atrás de um braço) repete os pontos visíveis mais próximos.
-    O corpo se vira para onde a câmera estaria sem arrastar, e gira de verdade quando o ator muda de lado.
-  - Os planos fechados e os olhos do título usam a mesma casca (`casca`, em `84-filmados3d`), com a pessoa na frente do fundo.
+  - Os atores são os do vídeo, em alta resolução: 69 quadros ampliados e transformados em corpos fechados, com frente, costas e
+    lados (`src3d/filmados.webp` cor, `filmados_z.webp` profundidade da frente e das costas e o contorno, `filmados.json` onde está
+    cada peça). Do vídeo vêm a pose, a silhueta, a roupa e a cor de cada pano; o que o mosaico dele não guarda (rosto, mãos, dobras,
+    trama, fios de cabelo) foi completado por uma rede de imagem, e o que nenhum quadro mostra (lados, costas, o que ficou atrás de
+    um braço) continua os pontos visíveis mais próximos. É uma reconstituição plausível, não o rosto dos atores recuperado. A luz do
+    palco não repinta ninguém: só entram a sombra do cenário, o clarão do fogo e o dos golpes. O corpo se vira para onde a câmera
+    estaria sem arrastar, e gira de verdade quando o ator muda de lado.
+  - Os planos fechados têm a pessoa em alta resolução e o fundo e os corações no mosaico do jogo. 58 quadros foram refeitos como
+    foto (`src3d/planos*.webp` e `planos.json`); os outros usam a foto mais parecida, levada para onde a pessoa está naquele instante
+    e com a cor larga do quadro do vídeo. É uma foto só por vez, para o rosto nunca aparecer dobrado. Nos dois
+    planos abertos (a moça na beira e a queda na água) e no começo do abraço, quem aparece são os corpos da fase.
   - Cada piso do jogo tem uma linha no palco, com profundidade e altura (`LINHA3`, em `85-atores3d`); é onde anda quem está nele.
   - A qualidade se ajusta sozinha (`DEGRAUS`, em `99-main3d`): cai a resolução, depois o reflexo e os cantos escurecidos.
-- `ferramentas/filmados/` — faz as folhas dos atores do 3D a partir dos quadros de `referencia/` e do atlas. `marcas.py` diz, por
-  quadro, onde estão as juntas, o que acrescentar e o que tirar; `recorta.py` separa o ator do cenário (SAM 2.1; o resultado já está
-  em `mascaras.npz`); `filmados.py` limpa a borda, separa os membros, mede a profundidade e grava as folhas em `src3d/`. Depois de
-  mudar `marcas.py`, rode `python3 filmados.py` (numpy, scipy, pillow) e `montar.py`; `python3 filmados.py --ver saida.png hero.guard.0` mostra o recorte.
-- `ferramentas/relevo/relevo.py` — mede o relevo dos planos fechados (os quadros reais do vídeo) e grava `closes_z.png` e
+- `ferramentas/filmados/` — faz os atores do 3D. As imagens ampliadas já escolhidas estão em `alta/` (cor, recorte e relevo de cada
+  quadro; em `alta/planos/`, as dos planos fechados), então refazer as folhas não pede rede nenhuma, só numpy, scipy, pillow e opencv:
+  `python3 filmados.py` (corpos), `python3 planos_folhas.py` e `python3 planos_fundo.py` (planos fechados), depois `montar.py`.
+  `python3 filmados.py --ver saida.png hero.guard.0` mostra como um quadro foi separado em peças.
+  - `marcas.py` diz, por quadro, onde estão as juntas, o que acrescentar e o que tirar; `mascaras.npz` é o recorte do ator no vídeo
+    (`recorta.py`, SAM 2.1); `chaves.json` diz que quadros de cada plano fechado são
+    ampliados, `partida.json` quais deles partem de outra foto pronta do mesmo plano, e `planos_move.py` mede o que ainda falta cobrir.
+  - Para ampliar de novo um quadro (torch, diffusers e transformers; uns 40 s por imagem sem placa de vídeo): `gera.py` parte da cor e
+    da forma do vídeo (`guia.py`, `frases.py`) e usa RealVisXL V5.0 Lightning, ControlNet Union e o VAE sdxl-vae-fp16-fix, na pasta
+    `MODELOS`; `mede.py` recorta e mede o relevo (SAM 2.1 e Depth Anything V2 Small); `guarda.py` leva o resultado para `alta/`. Nos
+    planos fechados: `planos_gera.py`, `planos_recorta.py` e `guarda.py --planos`. As redes rodam no próprio computador.
+- `ferramentas/relevo/relevo.py` — mede o relevo dos planos fechados nos quadros do vídeo e grava `closes_z.png` e
   `olhos_z.png`. Rode de novo se `atlas/` mudar. Pede Python 3.12 com numpy, scipy, pillow e mediapipe 0.10.21.
 - `atlas/logo3d.json` — os contornos das letras do letreiro final em 3D, tirados da fonte Archivo Black (The Archivo Black
   Project Authors, licença SIL OFL 1.1).

@@ -1,12 +1,30 @@
 // ===================================================================
 // O que não é a fase: planos fechados da montagem, a faixa dos olhos, o coração do fim de jogo, o letreiro 3D e o placar da tela
 // ===================================================================
-// ---------- planos fechados: os quadros reais, ponto por ponto, com a pessoa em volume na frente do fundo ----------
-const FORA = 18, FORA_Y = 10;                                  // pontos espelhados em volta do quadro
-let closesPx = null, closesZ = null, olhosPx = null, olhosZ = null, chaveClose = '', fios3 = null;
+// ---------- planos fechados: o vídeo em alta resolução, com a pessoa em volume na frente do fundo ----------
+// Alguns quadros de cada plano vêm refeitos como foto (ferramentas/filmados). Os outros usam a foto mais parecida, levada para onde a pessoa
+// está naquele instante do vídeo (mapa de movimento) e com a cor larga do quadro: uma foto só por vez, para o rosto nunca aparecer dobrado.
+// Fora do pedaço que a foto cobre, entra o quadro alisado. O fundo e os corações são os do jogo, ponto por ponto.
+const FORA = 18, FORA_Y = 10, NIT = 12;                        // pontos espelhados em volta do quadro; pixels por ponto na composição
+const CHAVES = A.chaves;                                       // { cor, rec: [folha, folha]; mov, z: folhas; k: { quadro: [x, y, l, a, pedaço do quadro: x, y, l, a, folha] }; f: { quadro: [[foto, x, y]] }; c: { quadro: [corpo, virado, x, y, escala] } dos planos abertos; o: [foto, ...] dos olhos }
+let closesPx = null, closesZ = null, olhosZ = null, chaveClose = '', fios3 = null, movPx = null, PCOMPOE = null;
+const plano3 = { pessoa: {}, fundo: {}, tex: null, fb: null, L: 0, A: 0, folhas: [], t: {} }, E3 = 0.16;
 async function carregarPlanos() {
-  const [cz, oz] = await Promise.all([A.relevo.closes_z, A.relevo.olhos_z].map(imagem)); for (let i = 0; i < 200 && !(closesImg && olhosImg); i++) await new Promise(r => setTimeout(r, 25)); closesPx = bytes(closesImg); olhosPx = bytes(olhosImg); closesZ = bytes(cz); olhosZ = bytes(oz);
+  const [cz, oz, mv, ...fo] = await Promise.all([CHAVES.z, A.relevo.olhos_z, CHAVES.mov, ...CHAVES.cor, ...CHAVES.rec].map(imagem)), nf = CHAVES.cor.length; for (let i = 0; i < 200 && !closesImg; i++) await new Promise(r => setTimeout(r, 25)); closesPx = bytes(closesImg); closesZ = bytes(cz); olhosZ = bytes(oz); movPx = bytes(mv); movPx.L = mv.width;
+  for (let i = 0; i < nf; i++) plano3.folhas.push({ cor: textura({ img: fo[i], mip: true }), rec: textura({ img: fo[nf + i], mip: true }), larg: fo[i].width, alt: fo[i].height }); CHAVES.cor = CHAVES.rec = CHAVES.mov = CHAVES.z = null;
   const m = new Malha().pinta(MAT.laca, '#d4000f', 236); m.caixa(-16, -0.175, -0.7, 16, 0.175, 0.55, 0.09); fios3 = m.pronta();
+  PCOMPOE = programa(TELA_CHEIA, `
+uniform sampler2D tChaves, tRec, tMov, tTom, tBase, tFundo, tCena; uniform vec4 uFoto[2], uCampo, uMold; uniform vec2 uN, uFolhaK; uniform float uTem; out vec4 cor;      // uFoto: lugar da foto na folha e no quadro; uCampo: tamanho da folha e margens; uMold: moldura
+vec4 foto(vec2 p, out float d) { vec4 k = uFoto[0], r = uFoto[1]; vec2 q = (p - r.xy) / r.zw, m = min(q, 1. - q) * r.zw; d = smoothstep(-1.2, -.2, min(m.x, m.y)); vec2 t = (k.xy + clamp(q, vec2(.004), vec2(.996)) * k.zw) / uFolhaK; return vec4(pow(texture(tChaves, t).rgb, vec3(2.2)), texture(tRec, t).r); }
+void main() {
+  vec2 f = gl_FragCoord.xy / uCampo.xy; f.y = 1. - f.y; f.x *= 2.; bool atras = f.x >= 1.; if (atras) f.x -= 1.; vec2 p = f * (uN + 2. * uCampo.zw) - uCampo.zw;
+  vec2 lo = uMold.xy, hi = uN - uMold.zw; vec2 beira = clamp(p, lo + .5, hi - .5); float fora = step(.51, max(abs(p.x - beira.x), abs(p.y - beira.y))); p = lo + abs(p - lo); p = hi - abs(hi - p); p = clamp(p, lo, hi); vec2 u = p / uN;      // fora do quadro, ele continua espelhado
+  ivec2 no = ivec2(clamp(p, lo, hi - .01)); vec3 tras = texelFetch(tFundo, no, 0).rgb; vec4 peca = texelFetch(tCena, no, 0); if (atras) { cor = vec4(pow(tras, vec3(1. / 2.2)), 1.); return; }
+  vec4 c = texture(tBase, u); c.a = smoothstep(.3, .7, c.a); if (uTem > .5) { float d; vec4 x = foto(p + (texture(tMov, u).xy * 255. - 128.) / 8., d); c = mix(c, vec4(x.rgb * texture(tTom, u).rgb, x.a), d); }
+  if (fora > .5) c.a *= smoothstep(.3, .7, texture(tBase, beira / uN).a);                     // só continua para fora quem encosta na beirada
+  if (peca.a > 1.5) { peca.a = 1.; c.a = 0.; }                                                // o coração que passa na frente dela
+  cor = vec4(pow(clamp(mix(mix(tras, peca.rgb, peca.a), c.rgb, c.a), 0., 1.), vec3(1. / 2.2)), max(c.a, peca.a));
+}`);
 }
 // a borda preta da tela da TV aparece nos blocos da beirada de alguns planos: quantas colunas e linhas são ela
 const molduras = {};
@@ -17,40 +35,71 @@ function molduraDe(nome) {
   const conta = v => { const dentro = (v[4] + v[5] + v[6] + v[7]) / 4; let n = 0; for (let i = 0; i < 4; i++) if (v[i] < dentro * 0.5) n = i + 1; return n; };
   return molduras[nome] = { e: conta(col), d: conta(Array.from(col).reverse()), b: Math.min(2, conta(Array.from(lin).reverse())) };
 }
-// Pessoa e fundo são duas cascas com a mesma folha: a pessoa à esquerda, o fundo à direita. Medidas em centésimos do palco (E3 = metade)
-const plano3 = { pessoa: {}, fundo: {}, tex: null, L: 0, A: 0 }, E3 = 0.02;
-function folhaPlano(L, A, dados) {
-  const p = plano3; if (!p.tex || p.L !== L || p.A !== A) { if (p.tex) gl.deleteTexture(p.tex); p.tex = textura({ w: L, h: A, dados }); p.L = L; p.A = A; } else { gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, dados); }
+// Pessoa e fundo são duas cascas com a mesma folha: a pessoa à esquerda, o fundo à direita. E3: a unidade da casca no palco (a posição vai até 127 unidades)
+const LIN8 = new Float32Array(256).map((_, i) => Math.pow(i / 255, 2.2));
+function alisa(v, w, h, c, r) {                                // média em janela triangular (duas passadas de caixa), c canais por ponto
+  let a = v; for (let q = 0; q < 2; q++) for (const [n, m, sn, sm] of [[w, h, 1, w], [h, w, w, 1]]) { const o = new Float32Array(a.length); for (let j = 0; j < m; j++) for (let k = 0; k < c; k++) for (let i = 0; i < n; i++) { let t = 0; for (let d = -r; d <= r; d++) t += a[(clamp(i + d, 0, n - 1) * sn + j * sm) * c + k]; o[(i * sn + j * sm) * c + k] = t / (2 * r + 1); } a = o; }
+  return a;
 }
-function relevoFilmado(alvo, nx, ny, alt, base, sobra, w, h, ox, oy, u0) {      // alt(i, j): altura na frente do pé, ou −1 (vazio)
-  const W = nx + 2, n = W * (ny + 2), em = new Uint8Array(n), f = new Float32Array(n), t = new Float32Array(n), c = novaCasca();
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const z = alt(i, j), k = (j + 1) * W + i + 1; if (z < 0) continue; em[k] = 1; f[k] = (base + z) / w; t[k] = (base + z - sobra(z)) / w; }
-  casca(c, nx, ny, em, [f, t], (x, y, z) => [(x + ox - 0.5) * w / E3, (oy + 0.5 - y) * h / E3, z * w / E3], u0, 0, null, false); enviaCasca(c, alvo);
+function mapa(nome, w, h, dados) {                             // textura pequena, trocada a cada quadro
+  const o = plano3.t[nome] || (plano3.t[nome] = { t: null, w: 0, h: 0 }), f = dados instanceof Float32Array; if (!o.t || o.w !== w || o.h !== h) { if (o.t) gl.deleteTexture(o.t); o.t = f ? textura({ w, h, inf: gl.RGBA16F, tipo: gl.FLOAT, dados }) : textura({ w, h, dados }); o.w = w; o.h = h; } else { gl.bindTexture(gl.TEXTURE_2D, o.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA, f ? gl.FLOAT : gl.UNSIGNED_BYTE, dados); } return o.t;
+}
+function folhaPlano(L, A) {
+  const p = plano3; if (p.tex && p.L === L && p.A === A) return; if (p.tex) { gl.deleteTexture(p.tex); gl.deleteFramebuffer(p.fb); } p.tex = textura({ w: L, h: A, mip: true }); p.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, p.tex, 0); p.L = L; p.A = A;
+}
+function relevoFilmado(alvo, nx, ny, alt, base, sobra, w, h, ox, oy, u0, uu) {      // alt(i, j): altura na frente do pé, ou −1 (vazio); u0, uu: pedaço da folha
+  const n = nx * ny, em = new Float32Array(n), al = new Float32Array(n), c = novaCasca(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const z = alt(i, j), k = j * nx + i; if (z >= 0) { em[k] = 1; al[k] = z; } }
+  const cheio = em.every(v => v), se = cheio ? em : alisa(em, nx, ny, 1, 2), cob = cheio ? em : se.map(v => Math.min(1, v * 6)), sa = alisa(al, nx, ny, 1, 2)      /* a casca passa um pouco da pessoa: quem recorta é a foto */, f = new Float32Array(n), t = new Float32Array(n); for (let k = 0; k < n; k++) { const z = sa[k] / Math.max(se[k], 0.05); f[k] = (base + z) / w; t[k] = (base + z - sobra(z)) / w; }
+  casca(c, nx, ny, cob, f, t, (x, y, z) => [(x + ox) * w / E3, (oy - y) * h / E3, z * w / E3], x => u0 + (x + 0.5) / nx * uu, y => 1 - (y + 0.5) / ny, null, false); enviaCasca(c, alvo);
+}
+// junta tudo na folha: q é o quadro do vídeo; px(i, j) → lugar do ponto em dados; tem(i, j): 2 se é a pessoa, 3 se é sobra em volta dela (some), 4 se é coisa que passa por cima dela, 1 se é coisa do cenário à frente do fundo
+function compoe(q, nx, ny, px, dados, tem, mold, fx, fy) {
+  const f = CHAVES.f[q] || [], base = new Float32Array(nx * ny * 4), g = new Float32Array(nx * ny * 4); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const o = px(i, j), k = (j * nx + i) * 4; for (let c = 0; c < 3; c++) base[k + c] = LIN8[dados[o + c]]; base[k + 3] = tem(i, j) ? 1 : 0; }
+  // atrás da pessoa, cada linha do fundo continua de um lado ao outro
+  for (let j = 0; j < ny; j++) { let i = 0, e = null; const p = (a, c) => base[(j * nx + a) * 4 + c]; while (i < nx) { if (!p(i, 3)) { for (let c = 0; c < 3; c++) g[(j * nx + i) * 4 + c] = p(i, c); e = i++; continue; } let m = i; while (m < nx && p(m, 3)) m++; for (let a = i; a < m; a++) for (let c = 0; c < 3; c++) { const l = e === null ? (m < nx ? p(m, c) : 0.01) : p(e, c), r = m < nx ? p(m, c) : l; g[(j * nx + a) * 4 + c] = mix(l, r, (a - i + 1) / (m - i + 1)); } i = m; } }
+  // sem chave, o quadro inteiro é o do jogo; com chave, a pessoa sai do mosaico
+  const cena = base.slice(); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 4 + 3, t = f.length ? tem(i, j) : 0; if (t > 1) cena[k] = t === 4 ? 2 : 0; base[k] = t === 2 ? 1 : 0; }
+  // médias só da pessoa: a lisa (reserva) e a larga (o tom do quadro)
+  const media = (v, n) => { const o = new Float32Array(v.length); for (let i = 0; i < v.length; i++) o[i] = i % 4 === 3 ? v[i] : v[i] * v[i - i % 4 + 3]; const t = alisa(o, nx, ny, 4, n); for (let i = 0; i < t.length; i += 4) for (let c = 0; c < 3; c++) t[i + c] = t[i + 3] > 0.02 ? t[i + c] / t[i + 3] : v[i + c]; return t; };
+  const larga = media(base, 2), mw = Math.ceil(nx / 2), mh = Math.ceil(ny / 2); folhaPlano((nx + 2 * fx) * NIT * 2, (ny + 2 * fy) * NIT); mapa('base', nx, ny, media(base, 1)); for (let i = 3; i < g.length; i += 4) g[i] = 1; mapa('fundo', nx, ny, g); mapa('cena', nx, ny, cena);
+  let foto = null; if (f.length) {
+    const [k, mx, my] = f[0], m = new Uint8Array(mw * mh * 4), tom = new Float32Array(nx * ny * 4), le = (x, y, c) => movPx[((my + y) * movPx.L + mx + x) * 4 + c]; for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) for (let c = 0; c < 4; c++) m[(y * mw + x) * 4 + c] = c < 2 ? le(x, y, c) : 255;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = Math.min(mw - 1, i >> 1), y = Math.min(mh - 1, j >> 1), a = clamp(Math.round(i + (le(x, y, 0) - 128) / 8), 0, nx - 1), b = clamp(Math.round(j + (le(x, y, 1) - 128) / 8), 0, ny - 1), o = px(a, b, k), d = (j * nx + i) * 4; for (let c = 0; c < 3; c++) tom[d + c] = LIN8[dados[o + c]]; tom[d + 3] = tem(a, b, k) === 2 ? 1 : 0; }
+    const t = media(tom, 2); for (let i = 0; i < t.length; i += 4) { const v = larga[i + 3] > 0.05 && t[i + 3] > 0.05; for (let c = 0; c < 3; c++) t[i + c] = v ? clamp((larga[i + c] + 0.006) / (t[i + c] + 0.006), 0.3, 3) : 1; t[i + 3] = 1; } mapa('mov', mw, mh, m); mapa('tom', nx, ny, t); foto = CHAVES.k[k];
+  }
+  desenhaFolha(foto, nx, ny, fx, fy, mold);
+}
+function desenhaFolha(foto, nx, ny, fx, fy, mold) {
+  const p = plano3, u = PCOMPOE.usa(), z = p.t, f = p.folhas[foto ? foto[8] : 0]; for (const [n, t] of [['tChaves', f.cor], ['tRec', f.rec], ['tBase', z.base.t], ['tFundo', z.fundo.t], ['tCena', z.cena.t], ['tMov', (z.mov || z.base).t], ['tTom', (z.tom || z.base).t]]) PCOMPOE.tex(n, t);
+  gl.uniform4fv(u.uFoto, foto ? foto.slice(0, 8) : [0, 0, 1, 1, 0, 0, 1, 1]); gl.uniform4f(u.uCampo, p.L, p.A, fx, fy); gl.uniform4fv(u.uMold, mold); gl.uniform2f(u.uN, nx, ny); gl.uniform2f(u.uFolhaK, f.larg, f.alt); gl.uniform1f(u.uTem, foto ? 1 : 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, p.fb); gl.viewport(0, 0, p.L, p.A); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); triangulao(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0 + 9); gl.bindTexture(gl.TEXTURE_2D, p.tex); gl.generateMipmap(gl.TEXTURE_2D);
 }
 const RASO = { rosto: 0.42, rosto2: 0.42, surpresa: 0.75, casal: 0.8 };             // de perfil o relevo cheio entorta o rosto
 function montaClose() {
   const it = montagem.item, p = CL[it.nome], v = clamp(quadroVideo(), p.a, p.b), q = p.q[v - p.a], k = it.nome + q; if (k === chaveClose) return p; chaveClose = k;
-  const [sx, sy] = CLPOS[q], { nx, ny } = p, L = closesImg.width, w = p.P[0] / 100, h = p.P[1] / 100, alto = 0.25 / 255 * nx * w * (RASO[it.nome] || 0.95), cor = (i, j) => ((sy + j) * L + sx + i) * 4, m = molduraDe(it.nome), fx = nx - m.d, fy = ny - m.b, vira = (i, a, f) => i < a ? 2 * a - 1 - i : i >= f ? 2 * f - 1 - i : i;
-  // atrás da pessoa, cada linha do fundo continua de um lado ao outro
-  const fundo = new Uint8Array(nx * ny * 3); let ant = [6, 4, 14];
-  for (let j = 0; j < ny; j++) { let i = 0, e = null; while (i < nx) { const o = cor(i, j); if (closesZ[o] < 6) { e = [closesPx[o], closesPx[o + 1], closesPx[o + 2]]; fundo.set(e, (j * nx + i) * 3); i++; continue; } let f = i; while (f < nx && closesZ[cor(f, j)] >= 6) f++; const d = f < nx ? [closesPx[cor(f, j)], closesPx[cor(f, j) + 1], closesPx[cor(f, j) + 2]] : null, a0 = e || d || ant, b0 = d || e || ant; for (let a = i; a < f; a++) { const t = (a - i + 1) / (f - i + 1); for (let c = 0; c < 3; c++) fundo[(j * nx + a) * 3 + c] = mix(a0[c], b0[c], t); } i = f; } if (e) ant = e; }
-  const X = nx + 2 * FORA, Y = ny + 2 * FORA_Y, folha = new Uint8Array(X * 2 * Y * 4), espelho = (i, j) => [vira(i - FORA, m.e, fx), vira(j - FORA_Y, 0, fy)];
-  for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++) { const [a, b] = espelho(i, j), o = cor(a, b), f = (b * nx + a) * 3, t = (j * X * 2 + i) * 4; for (let c = 0; c < 3; c++) { folha[t + c] = closesPx[o + c]; folha[t + X * 4 + c] = fundo[f + c]; } folha[t + 3] = folha[t + X * 4 + 3] = 255; }
-  folhaPlano(X * 2, Y, folha); relevoFilmado(plano3.pessoa, X, Y, (i, j) => { const z = closesZ[cor(...espelho(i, j))]; return z >= 6 ? z * alto : -1; }, 0, z => 0.35 + z * 0.7, w, h, -FORA, FORA_Y, 0); relevoFilmado(plano3.fundo, X, Y, () => 0, -3.4, () => 0.1, w, h, -FORA, FORA_Y, X); return p;
+  const { nx, ny } = p, L = closesImg.width, w = p.P[0] / 100, h = p.P[1] / 100, alto = 0.25 / 255 * nx * w * (RASO[it.nome] || 0.95), cor = (i, j, f = q) => ((CLPOS[f][1] + j) * L + CLPOS[f][0] + i) * 4, m = molduraDe(it.nome), fx = nx - m.d, fy = ny - m.b, vira = (i, a, f) => i < a ? 2 * a - 1 - i : i >= f ? 2 * f - 1 - i : i;
+  compoe(q, nx, ny, cor, closesPx, (i, j, f) => { const o = cor(i, j, f), g = closesZ[o + 1]; return g > 127 ? 2 : g > 55 ? 3 : g > 15 ? 4 : closesZ[o] >= 6 ? 1 : 0; }, [m.e, 0, m.d, m.b], FORA, FORA_Y);
+  const X = nx + 2 * FORA, Y = ny + 2 * FORA_Y; relevoFilmado(plano3.pessoa, X, Y, (i, j) => { const z = closesZ[cor(vira(i - FORA, m.e, fx), vira(j - FORA_Y, 0, fy))]; return z >= 6 ? z * alto : -1; }, 0, z => 0.35 + z * 0.7, w, h, -FORA, FORA_Y, 0, 0.5); relevoFilmado(plano3.fundo, X, Y, () => 0, -3.4, () => 0.1, w, h, -FORA, FORA_Y, 0.5, 0.5); return p;
 }
-function desenhaPlano(m, passada, fundo) { const p = plano3; if (fundo) desenhaCasca(p.fundo, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0.25); desenhaCasca(p.pessoa, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0); }
-function desenhaClose3d(passada) { if (!closesPx) return; const p = CL[montagem.item.nome]; desenhaPlano(M4.poe([(p.F[0] + p.P[0] / 2 - 704) / 100, (529 - p.F[1] - p.P[1] / 2) / 100, -0.4], 0, E3), passada, true); }
+function desenhaPlano(m, passada, fundo) { const p = plano3; if (fundo) desenhaCasca(p.fundo, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0.25); desenhaCasca(p.pessoa, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0, 0.06); }
+function desenhaClose3d(passada) {
+  if (!closesPx) return; const p = CL[montagem.item.nome], x0 = (p.F[0] + p.P[0] / 2 - 704) / 100, y0 = (529 - p.F[1] - p.P[1] / 2) / 100, w = p.P[0] / 100, h = p.P[1] / 100; desenhaPlano(M4.poe([x0, y0, -0.4], 0, E3), passada, true);
+  // nos planos abertos, quem está em cena são os mesmos corpos da fase, no lugar em que o vídeo os mostra
+  const c = CHAVES.c[p.q[clamp(quadroVideo(), p.a, p.b) - p.a]]; if (!c) return; const [id, vira, x, y, e] = c, ids = FILME.q[id] ? [id] : [id + '.h', id + '.g'], k = e * h, q = FILME.q[ids[0]].q, s = vira ? -k : k; if (montagem.item.nome === 'agua') filme.tona = y0 - 31.5 * h;
+  for (const id of ids) desenhaFilmado(id, M4.poe([x0 + (x - 0.5) * w - q[0] * s, y0 - (y - 0.5) * h - q[1] * k, 0.2], 0, [s, k, k]), passada, [1, 1, 1, 0]); filme.tona = -1e4;
+}
 
 // ---------- a faixa dos olhos entre os dois fios vermelhos ----------
 let chaveOlhos = -1; const olhos3 = { y0: 0, y1: 0, f0: 0, f1: 0, sy: 1 };
 function montaOlhos(T) {
   const o = OLHOS, meio = (o.fio[0][0] + o.fio[1][1] + 1) / 2, abre = suave(T, 0, 26), topo = meio + (o.fio[0][0] - meio) * abre, base = meio + (o.fio[1][1] + 1 - meio) * abre, fio = o.fio[0][1] - o.fio[0][0] + 1; olhos3.f0 = (529 - topo - fio / 2) / 100; olhos3.f1 = (529 - base + fio / 2) / 100; olhos3.sy = Math.max(0.02, (base - topo - 2 * fio) / (o.y1 - o.y0)); olhos3.y0 = topo + fio;
-  const k = Math.floor(T / 90) % o.quadros.length; if (k === chaveOlhos) return; chaveOlhos = k; chaveClose = ''; const L = olhosImg.width, X = o.nx + 12, folha = new Uint8Array(X * o.ny * 4), em = (i, j) => ((k * o.ny + j) * L + (i < 0 ? -1 - i : i >= o.nx ? 2 * o.nx - 1 - i : i)) * 4;
-  for (let j = 0; j < o.ny; j++) for (let i = 0; i < X; i++) { const q = em(i - 6, j), t = (j * X + i) * 4; for (let c = 0; c < 3; c++) folha[t + c] = olhosPx[q + c]; folha[t + 3] = 255; }
-  folhaPlano(X, o.ny, folha); relevoFilmado(plano3.pessoa, X, o.ny, (i, j) => olhosZ[em(i - 6, j)] / 255 * 1.15, 0, () => 1.2, o.px / 100, o.py / 100, -6, 0, 0);
+  const k = Math.floor(T / 90) % o.quadros.length; if (k === chaveOlhos) return; chaveOlhos = k; chaveClose = '';
+  // cada quadro dos olhos tem a sua imagem inteira em alta resolução
+  const nx = o.nx, ny = o.ny, X = nx + 12, cheio = new Float32Array(nx * ny * 4).fill(1), par = new Uint8Array(4).fill(128); mapa('base', nx, ny, cheio); mapa('fundo', nx, ny, cheio); mapa('cena', nx, ny, new Float32Array(nx * ny * 4)); mapa('mov', 1, 1, par); mapa('tom', nx, ny, cheio); folhaPlano(X * NIT * 2 * 2, ny * NIT * 3); desenhaFolha(CHAVES.o[k], nx, ny, 6, 0, [0, 0, 0, 0]);
+  relevoFilmado(plano3.pessoa, X, ny, (i, j) => olhosZ[((k * ny + j) * nx + (i < 6 ? 5 - i : i - 6 >= nx ? 2 * nx - 1 - (i - 6) : i - 6)) * 4] / 255 * 1.15, 0, () => 1.2, o.px / 100, o.py / 100, -6, 0, 0, 0.5);
 }
 function desenhaOlhos3d(passada) {
-  if (!olhosPx) return; const o = OLHOS, e = olhos3; desenhaPlano(M4.poe([(o.ox + o.px / 2 - 704) / 100, (529 - e.y0 - (o.oy + o.py / 2) * e.sy) / 100, -1.7], 0, [E3, E3 * e.sy, E3]), passada, false);
+  if (!olhosZ) return; const o = OLHOS, e = olhos3; desenhaPlano(M4.poe([(o.ox + o.px / 2 - 704) / 100, (529 - e.y0 - (o.oy + o.py / 2) * e.sy) / 100, -1.7], 0, [E3, E3 * e.sy, E3]), passada, false);
   desenhaMalha(fios3, M4.poe([0, e.f0, 0.25]), passada); desenhaMalha(fios3, M4.poe([0, e.f1, 0.25]), passada);
 }
 
