@@ -21,7 +21,7 @@
  ],
  [
   "      <button id=\"bCrt\"",
-  "      <button id=\"bVista\" type=\"button\" aria-pressed=\"false\">Câmera de perto</button>\n      <button id=\"bCrt\""
+  "      <button id=\"bVista\" type=\"button\" aria-pressed=\"false\">Visão geral</button>\n      <button id=\"bCrt\""
  ],
  [
   "<button id=\"bFull\" type=\"button\">Tela cheia</button>\n",

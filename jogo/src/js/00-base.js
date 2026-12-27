@@ -10,7 +10,7 @@ const HX = HD.hx, HY = HD.hy;    // px da placa por célula
 const PAL = HD.pal;              // cores medidas no quadro de referência
 const STEP_FRAMES = 10;          // o cenário original anima a ~6 passos por segundo
 const FONT = "'Jost', 'Futura', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif";
-const CONFIG = 'despedida-config-2';
+const CONFIG = document.getElementById('gl') ? 'despedida-config-3d' : 'despedida-config-2';      // cada versão guarda as suas escolhas
 const ROTULO = 'o jogo da abertura';
 const OUT = '#000000';
 const DBG = new URLSearchParams(location.search).has('dbg');   // ganchos de teste locais

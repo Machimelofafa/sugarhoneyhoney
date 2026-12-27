@@ -1,5 +1,5 @@
 // ===================================================================
-// Desenho dos planos da montagem (a versão 3D mostra os mesmos quadros em relevo, em src3d/js/83-atores3d.js e 87-saida3d.js)
+// Desenho dos planos da montagem (a versão 3D mostra os mesmos quadros em blocos com volume, em src3d/js/89-planos3d.js)
 // ===================================================================
 const CLPOS = CLOSES.pos;
 let closesImg = null, logoImg = null;

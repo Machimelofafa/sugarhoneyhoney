@@ -1,8 +1,8 @@
-"""Relevo dos atores da versão 3D: dá profundidade aos quadros reais do vídeo, sem mudar um pixel deles.
+"""Relevo dos planos fechados da versão 3D: dá profundidade aos quadros reais do vídeo, sem mudar um pixel deles.
+(Os corpos dos atores são de corpos.py, que usa daqui infla() e materiais().)
 
-Entrada: atlas.png, closes.png e olhos.png (jogo/atlas/). Saída, na mesma disposição de cada folha:
-  atlas_z.png   quanto cada pixel do ator avança em direção à câmera (0 = beirada do corpo)
-  closes_z.png  idem para os blocos dos planos fechados (0 = fundo do plano)
+Entrada: closes.png e olhos.png (jogo/atlas/). Saída, na mesma disposição de cada folha:
+  closes_z.png  quanto cada bloco avança em direção à câmera (0 = fundo do plano)
   olhos_z.png   idem para a faixa dos olhos
 A forma vem de três coisas: a silhueta inflada (equação de Poisson: um membro vira cilindro, a cabeça vira esfera), cada
 peça de roupa ou pele inflada por cima dela, e, nos planos em que há um rosto legível, a profundidade medida no rosto.
@@ -54,17 +54,6 @@ def grava(z, escala, nome, niveis=48):
     """0-255 = 0-escala; poucos níveis, para o PNG ficar pequeno"""
     q = np.round(np.clip(z / escala, 0, 1) * (niveis - 1)) * (255 / (niveis - 1))
     Image.fromarray(np.round(q).astype(np.uint8)).save(AT / nome, optimize=True); print(nome, (AT / nome).stat().st_size // 1024, 'KB')
-
-
-# ---------- atores do jogo ----------
-def atores():
-    J = json.loads((AT / 'atlas.json').read_text()); a = np.asarray(Image.open(AT / 'atlas.png').convert('RGBA')); Z = np.zeros(a.shape[:2])
-    for id, s in J['sprites'].items():
-        c = a[s['y']:s['y'] + s['h'], s['x']:s['x'] + s['w']]; m = c[..., 3] > 100
-        # o corpo é mais raso que largo; as peças por cima dele separam braço, tronco e cabeça
-        z = 0.52 * infla(m) + 0.5 * partes(c[..., :3], m); z = ni.gaussian_filter(z, 0.7) * m
-        Z[s['y']:s['y'] + s['h'], s['x']:s['x'] + s['w']] = z
-    print('atores: maior avanço', Z.max().round(1), 'px'); grava(Z, 20, 'atlas_z.png')
 
 
 # ---------- planos fechados ----------
@@ -145,5 +134,5 @@ def olhos():
 
 
 if __name__ == '__main__':
-    quais = sys.argv[1:] or ['atores', 'closes', 'olhos']
-    for q in quais: {'atores': atores, 'closes': closes, 'olhos': olhos}[q]()
+    quais = sys.argv[1:] or ['closes', 'olhos']
+    for q in quais: {'closes': closes, 'olhos': olhos}[q]()

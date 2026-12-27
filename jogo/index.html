@@ -168,7 +168,7 @@ const HX = HD.hx, HY = HD.hy;    // px da placa por célula
 const PAL = HD.pal;              // cores medidas no quadro de referência
 const STEP_FRAMES = 10;          // o cenário original anima a ~6 passos por segundo
 const FONT = "'Jost', 'Futura', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif";
-const CONFIG = 'despedida-config-2';
+const CONFIG = document.getElementById('gl') ? 'despedida-config-3d' : 'despedida-config-2';      // cada versão guarda as suas escolhas
 const ROTULO = 'o jogo da abertura';
 const OUT = '#000000';
 const DBG = new URLSearchParams(location.search).has('dbg');   // ganchos de teste locais
@@ -366,7 +366,7 @@ const OVX = 1408 / W, OVY = 1058 / H;    // px do quadro geral por célula do ce
 const ATLAS = A.atlas;
 const SP = ATLAS.sprites;
 const PXA = ATLAS.px;                    // px do quadro geral por px do atlas
-let atlasData = null, atlasPeso = null, atlasRelevo = null, atlasW = 0, atlasH = 0;     // relevo: só na versão 3D (atlas_z.png)
+let atlasData = null, atlasPeso = null, atlasW = 0, atlasH = 0;
 
 // Os recortes vêm de planos com luz diferente; aqui cada material (camisa, calça, pele, vestido) vai para a cor que tem
 // na visão geral (medida em referencia/fase_visao_geral.png). A troca é gradual, para não marcar fronteira.
@@ -431,7 +431,7 @@ function montarAnimacoes() {
 }
 
 // área do bloco coberta por cada pixel do atlas, acumulada por bloco: r, g, b com peso, cobertura, soma dos pesos, relevo
-const NB = 6;
+const NB = 5;
 let blocos = new Float32Array(NB * 64 * 64);
 const tiny = document.createElement('canvas');
 const tcx = tiny.getContext('2d');
@@ -461,13 +461,12 @@ function mosaico(id, xv, yv, flip, esc) {
       const px0 = x0 + i * PXA, px1 = px0 + PXA;
       const c0 = Math.floor(px0 / LX), c1 = Math.floor((px1 - 1e-6) / LX);
       const aa = a / 255, pc = aa * atlasPeso[o >> 2], R = atlasData[o] * pc, G = atlasData[o + 1] * pc, B = atlasData[o + 2] * pc;
-      const z = atlasRelevo ? atlasRelevo[o >> 2] * aa : 0;
       for (let r = r0; r <= r1; r++) {
         const ov_y = Math.min(py1, (r + 1) * LY) - Math.max(py0, r * LY);
         for (let c = c0; c <= c1; c++) {
           const ar = ov_y * (Math.min(px1, (c + 1) * LX) - Math.max(px0, c * LX));
           const k = ((r - by0) * nw + (c - bx0)) * NB;
-          blocos[k] += R * ar; blocos[k + 1] += G * ar; blocos[k + 2] += B * ar; blocos[k + 3] += aa * ar; blocos[k + 4] += pc * ar; blocos[k + 5] += z * ar;
+          blocos[k] += R * ar; blocos[k + 1] += G * ar; blocos[k + 2] += B * ar; blocos[k + 3] += aa * ar; blocos[k + 4] += pc * ar;
         }
       }
     }
@@ -1203,7 +1202,7 @@ const PAINEL = { entra: [230, 237, 245, 252] };
 const coracoesPainel = () => PAINEL.entra.filter(q => quadroVideo() >= q).length;
 
 // ===================================================================
-// Desenho dos planos da montagem (a versão 3D mostra os mesmos quadros em relevo, em src3d/js/83-atores3d.js e 87-saida3d.js)
+// Desenho dos planos da montagem (a versão 3D mostra os mesmos quadros em blocos com volume, em src3d/js/89-planos3d.js)
 // ===================================================================
 const CLPOS = CLOSES.pos;
 let closesImg = null, logoImg = null;

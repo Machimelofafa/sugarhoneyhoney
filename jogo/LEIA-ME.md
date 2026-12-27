@@ -38,20 +38,26 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
 - `ferramentas/teste-percurso.js` — percurso automático (fogo → escada → esteira → luta → jacaré → rolante → abraço)
   para colar no console; `ferramentas/grava.js` grava esse percurso em PNGs para conferir glitches.
 - `3d/index.html` — a versão 3D, também num arquivo só e **gerada** pelo `montar.py`. É o mesmo jogo: usa os mesmos dados e
-  todos os módulos de `src/js`, menos `85-saida` e `99-main`, trocados pelos de `src3d/js`: `81-gl` base do WebGL 2 e a conta
-  da profundidade · `82-cenario3d` cenário e peças (fogo, laje, jacaré, grade, corações, raio) · `83-atores3d` atores, planos
-  fechados, olhos e coração do fim · `86-camera` · `87-saida3d` quadro final e filtro de TV · `99-main3d` laço, arrastar e
-  ganchos de teste. `src3d/casca.json` diz o que muda na página em relação a `src/shell-topo.html`.
-- Como a versão 3D fica igual ao original: cada ponto da tela ganha uma profundidade e vai para a reta que sai da câmera de
-  referência até ele (`mundo()`, em `81-gl`). Vista dessa câmera, a cena é o quadro original, não importa a profundidade; as
-  cores são a placa e os quadros do vídeo projetados da mesma câmera, sem luz nem material novos. A ordem de quem cobre quem é
-  a do original (`uFrente`). Mexeu na aparência? Mexa no original: as duas mudam juntas.
-- `ferramentas/relevo/` — o que a versão 3D tem a mais, tudo tirado das imagens de `atlas/`. `relevo.py` mede o relevo dos
-  atores e dos planos fechados (contorno, partes do corpo e, nos rostos, a malha do MediaPipe) e grava `atlas_z.png`,
-  `closes_z.png` e `olhos_z.png`; `cenario.py` reparte a placa em planos e refaz o que está atrás das peças soltas (`mapa3d.png`,
-  `fundo3d.webp`, `pecas_z.png`, `planos3d.json`). Rode de novo se `atlas/` mudar. Pede Python 3.12 com numpy, scipy, pillow e
-  mediapipe 0.10.21.
-- `ferramentas/compara-3d.js` — põe as duas versões nas mesmas cenas, com a câmera de frente, e diz a diferença média de cor.
+  todos os módulos de `src/js`, menos `85-saida` e `99-main`, trocados pelos de `src3d/js`. `src3d/casca.json` diz o que muda na
+  página em relação a `src/shell-topo.html`. As regras, os tempos e o que machuca continuam os da grade do jogo original.
+  - `81-gl` base do WebGL 2, contas de vetor e matriz e a conta da luz · `82-malha` o modelador (caixas, placas com contorno
+    qualquer, pisos, canos, panos) e os materiais · `83-palco` o palco inteiro, peça por peça: pisos, muro de pedra, escadas,
+    plataforma, rio, cortina, esteira rolante, torre com a grade, alçapão, painéis de setas, placares e o teto que quebra ·
+    `85-atores3d` atores, jacaré, corações, nuvens e estouros, tudo em blocos com volume · `86-ambiente` céu, água com reflexo,
+    fogo, faíscas, respingos e raio · `87-motor` a imagem: sombras, luz, cantos escurecidos, reflexo, brilho e cor final ·
+    `88-camera` · `89-planos3d` planos fechados, olhos do título, coração que racha, letreiro do fim e placar da tela ·
+    `98-cena3d` o que aparece em cada instante · `99-main3d` laço, qualidade automática, arrastar e ganchos de teste.
+  - As medidas saem do quadro geral da abertura: cada peça tem a coluna e a linha que ocupa nele e ganha uma profundidade
+    (`xDe`, `yDe`, `noPalco`). 100 pontos do quadro geral valem 1 unidade em z = 0. Por isso a visão geral (tecla V) repete a
+    composição do vídeo, e a câmera da fase pode andar por dentro dela.
+  - Cada piso do jogo tem uma linha no palco, com profundidade e altura (`LINHA3`, em `85-atores3d`); é onde anda quem está nele.
+  - A qualidade se ajusta sozinha (`DEGRAUS`, em `99-main3d`): cai a resolução, depois o reflexo e os cantos escurecidos.
+- `ferramentas/relevo/` — o volume dos atores, tirado dos próprios quadros do vídeo. `corpos.py` faz um corpo inteiro de cada
+  quadro (a pose diz a profundidade de cada osso; cada membro é inflado em volta do seu) e grava `corpo.json`, `corpo_cor.webp`,
+  `corpo_cor2.webp` e `corpo_z.png`. `relevo.py` mede o relevo dos planos fechados e grava `closes_z.png` e `olhos_z.png`. Rode de
+  novo se `atlas/` mudar. Pede Python 3.12 com numpy, scipy, pillow e mediapipe 0.10.21.
+- `atlas/logo3d.json` — os contornos das letras do letreiro final em 3D, tirados da fonte Archivo Black (The Archivo Black
+  Project Authors, licença SIL OFL 1.1).
 - `antigo/` — a versão com atores desenhados à mão, só de referência.
 
 Teclas: ← → andar · Z ou ↑ pular · ↓ abaixar · X soco (e dar a mão) · C chute · P pausa · T filtro de TV · M som.
