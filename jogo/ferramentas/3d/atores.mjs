@@ -1,11 +1,11 @@
 // Corpos: herói (camiseta amarela, calça verde-azulada, tênis vermelho), vilão (sem camisa, calça oliva), moça (vestido rosa) e o jacaré.
 import { Grupo, esfera, elipse, caixa, cone, toro, cor, mixCor, rampa, ruido, clamp, malhar, juntar, grade } from './sdf.mjs';
-import { expressao, cabeca, cabeloCurto, chanel, globo, pisca } from './cabeca.mjs';
+import { FACE, cabeca, arcadas, cabeloCurto, chanel, globo } from './cabeca.mjs';
 
 export const FICHA = {
-  hero: { fem: 0, expr: ['neutro', 'esforco', 'sorriso'], base: [0, 1.665, 0.012], pele: '#dba07c', blush: '#c4694c', labio: '#a85a4c', sombra: '#8a5a4c', sombraF: 0.2, barba: 0.12, iris: '#5b3a22', iris2: '#2c1a10', olho: [0.0315, 0.0085, 0.0625], rOlho: 0.0148, abre: 0.0057, orelha: 1, pescoco: 0.053, cabelo: cabeloCurto('#1c0a07', '#5a2f1c', { topo: 0.026, entrada: 0.017, testa: 0.064, cost: 0.014 }), ombro: 0.183, forte: 0 },
-  vil: { fem: 0, expr: ['bravo', 'esforco'], base: [0, 1.665, 0.012], pele: '#dc9f7a', blush: '#b8604a', labio: '#a0604f', sombra: '#7c4c40', sombraF: 0.3, barba: 0.2, iris: '#4a5a3a', iris2: '#20281a', olho: [0.0315, 0.0065, 0.0615], rOlho: 0.0142, abre: 0.0049, orelha: 1, pescoco: 0.064, cabelo: cabeloCurto('#38200f', '#8a5e3a', { topo: 0.006, entrada: 0.02, testa: 0.068, cost: 0.002 }), ombro: 0.212, forte: 1 },
-  girl: { fem: 1, expr: ['neutro', 'sorriso', 'grito'], base: [0, 1.558, 0.012], pele: '#ecb596', blush: '#dd6f66', labio: '#c20f35', sombra: '#93566a', sombraF: 0.3, barba: 0, iris: '#6d8a55', iris2: '#2f4628', olho: [0.0308, 0.008, 0.0592], rOlho: 0.0172, abre: 0.0058, orelha: 0, pescoco: 0.0375, cabelo: () => [], tons: ['#2e0d09', '#60261a'], ombro: 0.158, forte: 0 },
+  hero: { fem: 0, base: [0, 1.65, 0.012], pele: '#d9a384', blush: '#bd6450', labio: '#a2443e', sombra: '#84544a', sombraF: 0.28, barba: 0.1, iris: '#4a2f1e', iris2: '#20120b', olho: [0.0318, 0.0065, 0.0612], rOlho: 0.0145, larg: 0.0142, abre: 0.0054, incl: 2, orelha: 1, pescoco: 0.054, cabelo: cabeloCurto('#150807', '#3f1d12', { topo: 0.015, entrada: 0.009, testa: 0.058, cost: 0.004 }), ombro: 0.183, forte: 0 },
+  vil: { fem: 0, base: [0, 1.65, 0.012], pele: '#dc9f7a', blush: '#b8604a', labio: '#a0554a', sombra: '#7c4c40', sombraF: 0.32, barba: 0.2, iris: '#4a5a3a', iris2: '#20281a', olho: [0.0318, 0.0055, 0.0608], rOlho: 0.0142, larg: 0.0138, abre: 0.005, incl: 1, orelha: 1, pescoco: 0.064, cabelo: cabeloCurto('#38200f', '#8a5e3a', { topo: 0.006, entrada: 0.011, testa: 0.06, cost: 0.002 }), ombro: 0.212, forte: 1 },
+  girl: { fem: 1, base: [0, 1.535, 0.012], pele: '#e9b694', blush: '#d9776c', labio: '#b80d2e', sombra: '#8a5a5c', sombraF: 0.45, barba: 0, iris: '#93a08a', iris2: '#4d5a4c', olho: [0.0318, 0.004, 0.0582], rOlho: 0.0156, larg: 0.0155, abre: 0.006, incl: 7, orelha: 0, pescoco: 0.0395, cabelo: () => [], tons: ['#120505', '#30120e'], ombro: 0.158, forte: 0 },
 };
 const ANG = 38 * Math.PI / 180, dir = [Math.sin(ANG), -Math.cos(ANG)];
 export function esqueleto(h) {
@@ -18,7 +18,6 @@ export function esqueleto(h) {
   for (const s of [1, -1]) {
     const L = s > 0 ? 'E' : 'D', m = p => [p[0] * s, p[1], p[2]];
     a('olho' + L, 'cabeca', m([h.olho[0], h.olho[1] + h.base[1], h.olho[2] + h.base[2]]));
-    a('palp' + L, 'cabeca', m([h.olho[0], h.olho[1] + h.base[1], h.olho[2] + h.base[2]]));
     a('ombro' + L, 'peito', m([0.03, y(1.44), 0])); a('braco' + L, 'ombro' + L, m(omb)); a('anteb' + L, 'braco' + L, m(cot)); a('mao' + L, 'anteb' + L, m(pul));
     a('dedos' + L, 'mao' + L, m(em(0.083))); a('dedob' + L, 'dedos' + L, m(em(0.118))); a('polegar' + L, 'mao' + L, m([em(0.03)[0], em(0.03)[1], 0.022]));
     const cx = F ? 0.088 : 0.092;
@@ -185,7 +184,7 @@ export async function pessoa(id) {
   for (const s of [1, -1]) {
     const a = em(-0.02), b = em(0.2), x0 = Math.min(a[0], b[0]) - 0.05, x1 = Math.max(a[0], b[0]) + 0.05;
     partes.push(await malhar([maoG], { min: [s > 0 ? x0 : -x1, b[1] - 0.05, -0.08], max: [s > 0 ? x1 : -x0, a[1] + 0.05, 0.1], vox: 0.0032, alvo: 0.4, erro: 0.0004, fora: (x, yy) => noPulso(x, yy) < 0.006, sigma: 0.006, cav: 0.004 }, ossos));
-    partes.push(globo(h, h.base, s, ossos), pisca(h, h.base, s, ossos));
+    partes.push(globo(h, h.base, s, ossos));
   }
   if (F) {                                                       // saia rodada, pregueada, presa a dez ossos com mola
     const cint = y(1.035), barra = y(0.665), f = r0 => (u, v) => { const a = u * Math.PI * 2, R = 0.112 + 0.036 * Math.sin(Math.min(1, v * 4) * Math.PI / 2) + 0.135 * v ** 1.25 + 0.013 * v * Math.cos(a * 11 + Math.sin(a * 3) * 0.9) + r0; return [Math.sin(a) * R, cint + (barra - cint) * v - 0.006 * v * Math.cos(a * 11 + 1), Math.cos(a) * R * (0.8 + 0.12 * v)]; };
@@ -193,12 +192,9 @@ export async function pessoa(id) {
     const pf = (u, v) => { const t = ((u % 1) + 1) % 1 * 10, i = Math.floor(t) % 10, q = t - Math.floor(t), s = rampa(v, 0.02, 0.35); return { quadril: 1 - s + 1e-4, ['saia' + i]: s * (1 - q), ['saia' + (i + 1) % 10]: s * q }; };
     partes.push(grade(216, 30, f(0), cf(0), pf, ossos, true, 3, (u, v) => { const q = Math.cos(u * Math.PI * 22 + Math.sin(u * Math.PI * 6) * 0.9); return [v > 0.97 ? 0.5 : rampa(-q, 0.8, 1) * rampa(v, 0.1, 0.5) * 0.45, rampa(q, 0.6, 1) * v * 0.5]; }), grade(144, 18, f(-0.004), cf(1), pf, ossos, false, 3));
   }
-  const cabecas = {}, bb = h.base;
-  for (const e of h.expr) {
-    const gs = cabeca(h, e, bb), gola = bb[1] - 0.215;
-    cabecas[e] = await malhar(gs, { min: [-0.115, gola - 0.02, -0.14 + bb[2]], max: [0.115, bb[1] + 0.165, 0.14 + bb[2]], vox: 0.0026, alvo: 0.3, erro: 0.00035, junta: 0.0012, fora: (x, yy) => yy < gola, sigma: 0.02, eps: 0.0008, cav: 0.0032 }, ossos);
-  }
-  return { ossos: E.ossos, corpo: juntar(partes), cabecas, rosto: { fem: F, base: h.base, olho: h.olho, r: h.rOlho, abre: h.abre, expr: Object.fromEntries(h.expr.map(e => [e, expressao(h, e)])), labio: h.labio, pele: h.pele } };
+  const bb = h.base, gola = bb[1] - 0.215, B = FACE[F ? 'moca' : 'homem'];
+  const rosto = await malhar(cabeca(h, bb), { min: [-0.115, gola - 0.02, -0.14 + bb[2]], max: [0.115, bb[1] + 0.165, 0.14 + bb[2]], vox: 0.0021, alvo: h.fem ? 0.34 : 0.2, erro: h.fem ? 0.00022 : 0.0004, trava: (x, yy, z) => z - bb[2] > 0.045 && Math.abs(x) < 0.046 && yy - bb[1] < B.ny + 0.004 && yy - bb[1] > B.qy + 0.008, junta: 0.0012, fora: (x, yy) => yy < gola, sigma: 0.02, eps: 0.0008, cav: 0.0032 }, ossos);
+  return { ossos: E.ossos, corpo: juntar(partes), cabecas: { base: juntar([rosto, ...arcadas(h, bb, ossos)]) }, rosto: { fem: F, base: h.base, olho: h.olho, r: h.rOlho, larg: h.larg, abre: h.abre, incl: h.incl, ...B } };
 }
 
 // ---------- jacaré (1 unidade = 1 unidade do cenário; focinho para -x, dobradiça da boca na origem) ----------

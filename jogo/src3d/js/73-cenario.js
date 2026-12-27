@@ -260,9 +260,10 @@ function montarCenario() {
   // ---- nuvens lilás de contorno preto ----
   const nuvem = (cx, cy, cz, w, h, sem) => {
     const rnd = sorteio(sem), g = [], bor = [], n = Math.round(w * 3.2); for (let i = 0; i < n; i++) { const t = (rnd() * 2 - 1), e = Math.sqrt(Math.max(0, 1 - t * t)), r = (0.35 + rnd() * 0.65) * h * (0.35 + 0.5 * e), px = t * w / 2, py = (rnd() - 0.5) * h * e * 0.62, pz = (rnd() - 0.5) * 1.6; g.push(new T3.IcosahedronGeometry(r, 4).scale(1.25, 0.8, 1).translate(px, py, pz)); bor.push(new T3.IcosahedronGeometry(r + 0.15, 3).scale(1.25, 0.84, 1).translate(px, py, pz)); }
-    const limpa = a => T3.mergeGeometries(a.map(q => { q.deleteAttribute('uv'); return q; })), m = new T3.Mesh(pinta(limpa(g), '#8d78d6', 0.95, (a, b, c, k) => [...vezes(k, 0.78 + 0.3 * suave(b, -h / 2, h / 2)), 0.95]), MAT_NUVEM), o = new T3.Mesh(limpa(bor), MAT_PRETO); const G = new T3.Group(); G.add(m, o); G.position.set(cx, cy, cz); cena.add(G); (COISAS.nuvens = COISAS.nuvens || []).push({ G, x: cx, f: rnd() * 6 });
+    const limpa = a => T3.mergeGeometries(a.map(q => { q.deleteAttribute('uv'); return q; })), m = new T3.Mesh(pinta(limpa(g), '#8d78d6', 0.95, (a, b, c, k) => [...vezes(k, 0.78 + 0.3 * suave(b, -h / 2, h / 2)), 0.95]), MAT_NUVEM), o = new T3.Mesh(limpa(bor), MAT_PRETO); const G = new T3.Group(); G.add(m, o); G.position.set(cx, cy, cz); cena.add(G); (COISAS.nuvens = COISAS.nuvens || []).push({ G, x: cx, f: rnd() * 6 }); return G;
   };
   nuvem(-19, 25.5, -26, 11, 2.7, 1); nuvem(-7, 21.4, -24, 12.5, 2.3, 2); nuvem(20.5, 25, -26, 12.5, 2.6, 3); nuvem(23.5, 18.6, -24, 8, 2, 4); nuvem(-34, 19, -28, 10, 2.6, 5); nuvem(38, 22.5, -28, 12, 2.6, 6); nuvem(3, 30, -30, 13, 2.4, 7); nuvem(-26, 32, -32, 12, 2.4, 8); nuvem(28, 32, -32, 14, 2.6, 9);
+  COISAS.banco = [nuvem(x(61.8) - 9, 0, -16, 13, 2.6, 21), nuvem(x(61.8) + 1.5, 0, -17, 14, 2.4, 22), nuvem(x(61.8) + 12, 0, -16, 13, 2.8, 23)]; for (const g of COISAS.banco) g.visible = false;      // só nos planos fechados dela
   // ---- funde tudo ----
   for (const k in lotes) { const m = new T3.Mesh(T3.mergeGeometries(lotes[k]), MAT[k]); m.castShadow = m.receiveShadow = true; cena.add(m); lotes[k].forEach(g => g.dispose()); }
 }
@@ -282,6 +283,6 @@ function mexeCenario(dt, t) {
   const v = COISAS.vao; v.t = vao.abre > 0 ? (v.t || 0) + dt : 0; const aberto = vao.abre > 0;
   if (aberto || v.mexeu) for (const b of v.ped) { const a = Math.max(0, v.t - b.atraso); b.m.position.set(b.x + b.vx * a, b.y - 11 * a * a, b.z); b.m.rotation.set(b.r.x * a * 6, b.r.y * a * 6, b.r.z * a * 6); b.m.visible = a < 1.5; } v.mexeu = aberto;
   // corações dos painéis: batem, e os perdidos somem
-  COISAS.cor.forEach((p, s) => p.cs.forEach((m, k) => { const vivo = k < coracoesPainel3d(s) ? 1 : 0; p.esc[k] += (vivo - p.esc[k]) * (1 - Math.exp(-dt * (vivo ? 9 : 30))); const bate = 1 + 0.05 * Math.pow(Math.max(0, Math.sin(t * 5 - k * 0.5)), 6); m.visible = p.esc[k] > 0.02; m.scale.setScalar(0.74 * p.esc[k] * bate); m.rotation.y = Math.sin(t * 1.3 + k) * 0.16; }));
+  COISAS.cor.forEach((p, s) => p.cs.forEach((m, k) => { const vivo = coracaoAceso(s, k) ? 1 : 0; p.esc[k] += (vivo - p.esc[k]) * (1 - Math.exp(-dt * (vivo ? 9 : 30))); const bate = 1 + 0.05 * Math.pow(Math.max(0, Math.sin(t * 5 - k * 0.5)), 6); m.visible = p.esc[k] > 0.02; m.scale.setScalar(0.74 * p.esc[k] * bate); m.rotation.y = Math.sin(t * 1.3 + k) * 0.16; }));
   COISAS.nuvens.forEach(n => { n.G.position.x = n.x + Math.sin(t * 0.06 + n.f) * 1.3; });
 }

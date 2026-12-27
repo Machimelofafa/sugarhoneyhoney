@@ -79,7 +79,7 @@ const LADO = (osso, x) => osso.endsWith('*') ? osso.slice(0, -1) + (x >= 0 ? 'E'
 
 // malha um conjunto de grupos numa caixa: { min, max, vox, junta (k entre grupos), fora(x,y,z)=true descarta }
 export async function malhar(grupos, o, ossos) {
-  const { min, max, vox, junta = 0.003, fora, sigma = 0.02, erro = 0.0004, alvo = 0.5 } = o;
+  const { min, max, vox, junta = 0.003, fora, sigma = 0.02, erro = 0.0004, alvo = 0.5, trava } = o;     // trava(x, y, z): onde a malha não pode ser simplificada
   const D = (x, y, z) => { let d = 1e3; for (const g of grupos) d = smin(d, g.d(x, y, z), junta); return d; };
   const n = [0, 1, 2].map(i => Math.ceil((max[i] - min[i]) / vox) + 1), [nx, ny, nz] = n;
   const V = new Float32Array(nx * ny * nz).fill(1), id = (i, j, k) => i + nx * (j + ny * k), B = 6;
@@ -129,7 +129,7 @@ export async function malhar(grupos, o, ossos) {
   if (alvo < 1) {
     await MeshoptSimplifier.ready; MeshoptSimplifier.useExperimentalFeatures = true;
     const at = new Float32Array(nv * 8); for (let i = 0; i < nv; i++) { at.set(N.subarray(i * 3, i * 3 + 3), i * 8); at.set(C.subarray(i * 4, i * 4 + 4), i * 8 + 3); at[i * 8 + 7] = K[i * 3]; }
-    [idx] = MeshoptSimplifier.simplifyWithAttributes(idx, new Float32Array(P), 3, at, 8, [0.4, 0.4, 0.4, 1.2, 1.2, 1.2, 0.3, 0.7], null, Math.floor(antes * alvo) * 3, erro / 1.0, ['LockBorder', 'ErrorAbsolute']);
+    [idx] = MeshoptSimplifier.simplifyWithAttributes(idx, new Float32Array(P), 3, at, 8, [0.4, 0.4, 0.4, 1.2, 1.2, 1.2, 0.3, 0.7], trava ? Uint8Array.from({ length: P.length / 3 }, (_, i) => trava(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) ? 1 : 0) : null, Math.floor(antes * alvo) * 3, erro / 1.0, ['LockBorder', 'ErrorAbsolute']);
   }
   console.log('  malha', nx, ny, nz, 'triângulos', antes, '→', idx.length / 3);
   return compactar({ P: new Float32Array(P), N, C, K, J, W: PE, I: idx });
@@ -146,10 +146,11 @@ export function juntar(ms) {
 // superfície paramétrica (saia, olhos…): f(u,v) → [x,y,z], com normais por diferença
 export function grade(nu, nv, f, corF, pesosF, ossos, inv, mat = 0, cavF) {
   const P = [], N = [], C = [], K = [], J = [], W = [], I = [], e = 1e-3;
+  const normal = (u, v) => { const a = f(u + e, v), a0 = f(u - e, v), b = f(u, Math.min(1, v + e)), b0 = f(u, Math.max(0, v - e)), d = a.map((q, k) => q - a0[k]), g = b.map((q, k) => q - b0[k]); return [d[1] * g[2] - d[2] * g[1], d[2] * g[0] - d[0] * g[2], d[0] * g[1] - d[1] * g[0]]; };
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-    const u = i / nu, v = j / nv, p = f(u, v), a = f(u + e, v), a0 = f(u - e, v), b = f(u, Math.min(1, v + e)), b0 = f(u, Math.max(0, v - e));
-    const du = a.map((q, k) => q - a0[k]), dv = b.map((q, k) => q - b0[k]);
-    let n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]]; const l = (hip(n[0], n[1], n[2]) || 1) * (inv ? -1 : 1); n = n.map(q => q / l);
+    const u = i / nu, v = j / nv, p = f(u, v); let n = normal(u, v);
+    if (hip(...n) < 1e-11) { n = [0, 0, 0]; for (let k = 0; k < 12; k++) normal((k + 0.5) / 12, v < 0.5 ? 0.012 : 0.988).forEach((q, w) => { n[w] += q; }); }       // polo: média do anel em volta
+    const l = (hip(...n) || 1) * (inv ? -1 : 1); n = n.map(q => q / l);
     P.push(...p); N.push(...n); K.push(...(cavF ? cavF(u, v) : [0, 0]), mat); C.push(...corF(u, v, p));
     const w = Object.entries(pesosF(u, v, p)).sort((x, y) => y[1] - x[1]).slice(0, 4), t = w.reduce((s, q) => s + q[1], 0);
     for (let q = 0; q < 4; q++) { J.push(w[q] ? ossos.indexOf(w[q][0]) : 0); W.push(w[q] ? w[q][1] / t : 0); }

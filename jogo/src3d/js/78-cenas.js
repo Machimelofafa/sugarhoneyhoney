@@ -29,32 +29,109 @@ function roda(c, az, el, alt, fov, dx = 0, dy = 0, rolo = 0) {
 }
 function bota(a, x, y, z, giro, pose, expr, o = {}) { a.raiz.visible = true; a.dir = o.dir || 1; a.semEspelho = true; a.pos.set(x, y, z); a.giro = giro; a.pose(pose, o.r || 9); a.rosto(expr); a.fecha = o.fecha; a.olhar[0] = o.olhar ? o.olhar[0] : 0; a.olhar[1] = o.olhar ? o.olhar[1] : 0; a.semChao = !!o.solto; }
 const painelX = mx(61.8), painelY = my(13), mais = (p, o) => { const v = p.slice(); for (const k in o) v[IDX[k]] += o[k]; return v; };
-let fundoVermelho = null, cartaoEstouro = null, coracaoGrande = null;
+let paredao = null, fundoVermelho = null, cartaoEstouro = null, coracaoGrande = null;
 function montarCenas() {
   fundoVermelho = new T3.Mesh(new T3.PlaneGeometry(40, 24), chapado('#c4060e')); fundoVermelho.visible = false; cena.add(fundoVermelho);
+  // parede roxa com vigas pretas, o fundo dos closes dele
+  paredao = new T3.Group(); paredao.visible = false; paredao.add(new T3.Mesh(new T3.PlaneGeometry(9, 7), chapado('#1d0736'))); cena.add(paredao);
+  const rnd = sorteio(77), tira = (x, l, cor, y0, y1, z) => { const a = [], b = []; for (let i = 0; i <= 12; i++) { const y = mix(y0, y1, i / 12), d = Math.round(rnd() * 3) * 0.028; a.push([x - l / 2 + d, y]); b.unshift([x + l / 2 + d, y]); } const s = new T3.Shape(); [...a, ...b].forEach((p, i) => i ? s.lineTo(...p) : s.moveTo(...p)); const m = new T3.Mesh(new T3.ShapeGeometry(s), chapado(cor)); m.position.z = z; paredao.add(m); };
+  for (const [x, l] of [[-2.3, 0.3], [-1.62, 0.12], [-1.0, 0.36], [-0.42, 0.11], [0.32, 0.26], [0.78, 0.1], [1.3, 0.34], [2.1, 0.2]]) tira(x, l, '#05020a', -3.4, 3.4, 0.02);
   cartaoEstouro = novoEstouro(); cena.add(cartaoEstouro);
   coracaoGrande = new T3.Mesh(geoCoracao, matCoracao); coracaoGrande.visible = false; cena.add(coracaoGrande);
 }
 const PISO = 58;
+// ---------- ferramentas dos planos: tudo por quadro-chave (u = 0..1 do plano), medido nos quadros do vídeo ----------
+const chave = (u, ks) => { if (u <= ks[0][0]) return ks[0][1]; for (let i = 1; i < ks.length; i++) if (u <= ks[i][0]) return mix(ks[i - 1][1], ks[i][1], suave(u, ks[i - 1][0], ks[i][0])); return ks[ks.length - 1][1]; };
+const chaveRosto = (u, ks) => { if (u <= ks[0][0]) return ks[0][1]; for (let i = 1; i < ks.length; i++) if (u <= ks[i][0]) return misturarRosto(ks[i - 1][1], ks[i][1], suave(u, ks[i - 1][0], ks[i][0])); return ks[ks.length - 1][1]; };
+const bracos = (b, a, o) => Pose({ bE: b, bD: b, aE: a, aD: a }, o);
+// põe o ator de modo que, de pé e reto, o centro da cabeça caia em (x, y, z); a pose desloca a partir daí
+const ALTCAB = { MOCA: 4.95, HEROI: 5.3 };
+function naCabeca(quem, x, y, z, giro, pose, expr, o) { const a = quem === 'MOCA' ? MOCA : HEROI; bota(a, x, y - ALTCAB[quem], z, giro, pose, expr, { solto: true, r: 14, ...o }); }
+// câmera parada de frente para (x, y, z): larg = largura do quadro nessa profundidade
+function parada(x, y, z, larg, fov, rolo = 0) { mira(V3(x, y, z + distPara(alturaDe(larg, larg * 0.75), fov)), V3(x, y, z), fov, rolo); }
+// fundo dos planos dela, como no vídeo: céu liso e uma fileira de nuvens com o topo em y, sem o mar
+function parede(x, y, z) { paredao.visible = true; paredao.position.set(x, y, z); }
+function banco(y) { for (const g of COISAS.banco) { g.visible = true; g.position.y = y - 1.7; } for (const m of COISAS.agua) m.visible = false; }
+const olhosDe = a => a.osso.olhoE.getWorldPosition(V3(0, 0, 0)).add(a.osso.olhoD.getWorldPosition(V3(0, 0, 0))).multiplyScalar(0.5);
 // cada plano: em(u, s) põe os atores (u = 0..1 do plano, s = segundos) e cam(u, s) enquadra
 const PLANOS = {
-  maos: { em(u, s) { const p = u < 0.28 ? mais(PO.maosBoca, { c0: 22, n0: 10 }) : u < 0.62 ? mais(PO.maosBoca, { c0: -4, bE0: -10, bD0: -10 }) : mais(PO.maosBoca, { c0: -16 + Math.sin(s * 9) * 3, n0: -6, bE0: -20, bD0: -20 }); bota(MOCA, painelX - 3.1, my(PISO), -7, 0.62, p, u < 0.3 ? 'neutro' : u < 0.62 ? 'sorriso' : 'grito', { r: 6, fecha: u < 0.24 ? 0.9 : u > 0.62 ? 0.45 : 0, olhar: [10, 4] }); }, cam(u) { roda(cabecaDe(MOCA), -0.16, -0.12, 2.35 - u * 0.25, 30, 0.72, -0.15); } },
-  impacto: { em(u, s) { const q = suave(u, 0.18, 0.34); bota(HEROI, mx(60), my(137), Z.vfloor, 0.95, misturar(mais(PO.guarda, { c1: -20 }), mais(PO.dor0, { c2: 34, n2: 22, c0: -14, p2: 10 }), q * (1 - 0.5 * suave(u, 0.7, 1))), u < 0.2 ? 'neutro' : 'esforco', { r: 30, fecha: u > 0.2 && u < 0.75 ? 1 : 0.2 }); cartaoEstouro.visible = u > 0.18 && u < 0.86; const c = cabecaDe(HEROI); cartaoEstouro.position.set(c.x + 0.95, c.y + 0.42, c.z - 0.2); cartaoEstouro.scale.setScalar(0.4 + 0.75 * suave(u, 0.18, 0.3) + Math.sin(s * 40) * 0.03); cartaoEstouro.rotation.z = Math.floor(s * 12) * 0.35; }, cam(u, s) { const t = u > 0.18 && u < 0.4 ? (Math.random() - 0.5) * 0.12 : 0; roda(cabecaDe(HEROI), 0.1, 0.02, 2.4, 28, 0.35 + t, -0.1 + t, -0.1); } },
-  olhos: { em(u, s) { bota(MOCA, painelX, my(PISO), -7, 0, mais(PO.mParada, { c0: -4, c2: 3, q2: -4, p2: 3 }), u < 0.55 ? 'neutro' : 'grito', { fecha: 0, olhar: [Math.sin(s * 3) * 9, 0] }); }, cam(u) { const c = cabecaDe(MOCA); roda(c, 0, 0, 0.62 - 0.08 * u, 22, 0, mix(0.0, -0.19, suave(u, 0.2, 0.75))); } },
+  // ela sobe de cabeça baixa, com os dedos diante da boca, descobre o rosto, sorri, gargalha e joga a cabeça
+  maos: {
+    em(u, s) {
+      const y = chave(u, [[0, -0.6], [0.15, -0.22], [0.3, 0.0], [0.45, 0.04]]), p = bracos([36, -12, 30], 136, { bE: [38, -8, 28], dE: 0.05, dD: 0.05, mE: -14, mD: -14, n: [chave(u, [[0.12, 12], [0.3, 0], [0.72, 0], [0.86, -8], [1, -12]]), 0, chave(u, [[0.85, 0], [1, -8]])], c: [chave(u, [[0.12, 24], [0.28, 6], [0.45, 0], [0.7, -4], [0.86, -13], [1, -16]]), chave(u, [[0.3, 6], [0.6, 0], [1, 8]]), chave(u, [[0.6, 4], [0.84, 2], [1, -16]])] });
+      naCabeca('MOCA', painelX + 0.03 + chave(u, [[0.4, 0], [0.85, 0.06], [1, 0.1]]), painelY - 2.27 + y, -4, 0.6, p, chaveRosto(u, [[0.3, 'neutro'], [0.43, 'entre'], [0.57, 'sorriso'], [0.7, 'gargalhada'], [0.86, { ...EXPR.gargalhada, mand: 0.95, sobC: 0.9 }], [1, { ...EXPR.riso, mand: 0.8 }]]), { fecha: chave(u, [[0.14, 0.8], [0.28, 0], [0.88, 0], [0.97, 1]]), olhar: [6, 5] });
+    },
+    cam(u) { parada(painelX + 0.27, painelY - 2.29, -4, 1.26, 38); banco(painelY - 4.6); },
+  },
+  // de costas, a pancada, a cabeça tomba de lado com o rosto para a câmera e volta quase desmaiada
+  impacto: {
+    em(u, s) {
+      const q = suave(u, 0.17, 0.27), f = suave(u, 0.72, 0.79), p = misturar(misturar(Pose({ p: [6, 0, 0], c: [4, 0, 0] }), Pose({ p: [-4, 0, 13], n: [-4, 0, 23], c: [-14, 0, 31], bE: [30, 40, 0], bD: [20, 44, 0], oE: 14 }), q), Pose({ p: [2, 0, 6], n: [-4, 0, 14], c: [-16, 0, 17], bE: [20, 30, 0], bD: [14, 34, 0], oE: 10 }), f);
+      naCabeca('HEROI', mx(60) + mix(0.12, mix(0.26, 0.33, f), q), my(137) + 6.9 + mix(0.12, mix(0.16, 0.2, f), q), Z.vfloor, mix(1.72, mix(0.12, 0.84, f), q), p, u < 0.18 ? 'neutro' : chaveRosto(u, [[0.3, EXPR.dor], [0.7, { ...EXPR.dor, mand: 0.2, sobB: 0.3 }], [0.85, { ...EXPR.entre, fecS: 0.8 }]]), { r: 40, fecha: u < 0.18 ? 0.2 : f > 0.5 ? 0.72 : 1 });
+      cartaoEstouro.visible = u > 0.17 && u < 0.36; cartaoEstouro.position.set(mx(60) + mix(0.16, 0.42, q), my(137) + 6.9 + mix(0.1, 0.36, q), Z.vfloor + (q < 0.6 ? 0.75 : -0.6)); cartaoEstouro.scale.setScalar(0.36 * chave(u, [[0.17, 1.05], [0.23, 0.95], [0.24, 1.35], [0.36, 1.05]]) + Math.sin(s * 40) * 0.01); cartaoEstouro.rotation.z = Math.floor(s * 12) * 0.35;
+    },
+    cam(u, s) { const t = u > 0.17 && u < 0.34 ? 0.02 : 0; parada(mx(60) + (Math.random() - 0.5) * t, my(137) + 6.9 + (Math.random() - 0.5) * t, Z.vfloor, 1.34, 30); parede(mx(60) + 0.2, my(137) + 6.9, Z.vfloor - 1.7); },
+  },
+  // colado no rosto: dos olhos desce para a boca, que passa de entreaberta a um "ó"
+  olhos: { em(u, s) { naCabeca('MOCA', painelX, my(PISO) + 4.95, -7, 0.02, mais(PO.mParada, { q2: -4, p2: 3, n0: -3, c0: -4 - 11 * suave(u, 0.3, 0.6), c2: 4 }), chaveRosto(u, [[0.5, 'entre'], [0.7, { ...EXPR.oh, bico: 0.62, labS: 0.3, mand: 0.36, sobC: 0.3 }]]), { fecha: 0.32, olhar: [chave(u, [[0.1, 3], [0.4, -2]]), 0] }); }, cam(u) { const o = olhosDe(MOCA); parada(o.x, o.y - chave(u, [[0, -0.004], [0.3, 0.025], [0.42, 0.07], [0.58, 0.095], [0.72, 0.158]]), o.z, 0.325, 22); } },
   tenis: { em(u, s) { const x = mx(50); bota(HEROI, x, my(PISO), -7, 0.95, misturar(andar(0.02), andar(0.3), suave(u, 0.35, 0.8)), 'neutro', { r: 8 }); fundoVermelho.visible = true; fundoVermelho.position.set(x + 20 * suave(u, 0.45, 0.9) - 17, my(PISO) + 10, -11.4); }, cam() { roda(V3(HEROI.pos.x, HEROI.pos.y + 0.75, HEROI.pos.z), 0, 0.1, 2.5, 26, 0.35, 0.12, 0.05); } },
-  sorriso: { em(u, s) { bota(MOCA, mx(30), my(PISO), -7, Math.sin(s * 2.2) * 0.13, mais(PO.mParada, { c2: Math.sin(s * 3.1) * 7, c0: -3 + Math.sin(s * 9) * 2, p2: Math.sin(s * 3.1) * -2, oE0: 6 + 5 * Math.sin(s * 9), oD0: 6 + 5 * Math.sin(s * 9) }), 'sorriso', { r: 14, fecha: 0.18 + 0.3 * Math.max(0, Math.sin(s * 3.1)) }); }, cam(u) { roda(cabecaDe(MOCA), 0.08, -0.03, 1.85 - u * 0.2, 26, 0.1, -0.08); } },
-  olha: { em(u, s) { bota(MOCA, painelX + 0.4, my(PISO), -7, 0.55, mais(PO.maosPeito, { c0: -10 * suave(u, 0.1, 0.5), c1: 14, p0: Math.sin(s * 2) }), u < 0.35 ? 'neutro' : 'sorriso', { fecha: 0, olhar: [8, 10] }); }, cam(u) { roda(cabecaDe(MOCA), -0.1, -0.05, 2.9 - u * 0.3, 28, 0.25, -0.35); } },
+  // gargalhada de olhos fechados, a cabeça balança de um lado para o outro e no fim vai para trás
+  sorriso: {
+    em(u, s) {
+      const x = chave(u, [[0, 0.15], [0.16, 0.2], [0.42, 0.09], [0.58, 0.05], [0.72, 0.05], [0.86, 0.07], [1, 0.1]]), y = chave(u, [[0, 0.02], [0.2, -0.03], [0.45, 0], [0.86, -0.04], [1, 0.02]]), t = suave(u, 0.88, 0.97);
+      naCabeca('MOCA', mx(30) + x, my(PISO) + 4.95 + y + Math.sin(s * 34) * 0.006, -7, chave(u, [[0, 0.12], [0.2, 0.02], [0.45, 0.1], [0.86, -0.06], [1, 0.1]]), mais(PO.mParada, { p2: 0, n0: 20 - 29 * t, c0: -17 + 2 * Math.sin(s * 34) - 3 * t, c2: chave(u, [[0, 7], [0.14, -2], [0.3, 6], [0.45, 0], [0.72, -4], [0.86, 0], [1, 5]]), oE0: 20 + 4 * Math.sin(s * 34), oD0: 20 + 4 * Math.sin(s * 34) }), chaveRosto(u, [[0, 'riso'], [0.2, { ...EXPR.riso, mand: 0.5 }], [0.85, 'riso'], [0.97, { ...EXPR.riso, mand: 0.55, sorr: 0.9 }]]), { r: 20, fecha: 1 });
+    },
+    cam(u) { parada(mx(30), my(PISO) + 4.95 - 0.13, -7, 1.12, 28); banco(my(PISO) + 5.2); },
+  },
+  // braços cruzados no peito, olha para o alto à direita e abre o sorriso; o coração da esquerda pisca no painel
+  olha: {
+    em(u, s) { naCabeca('MOCA', painelX - 1.55 + 0.13, painelY - 0.77 + chave(u, [[0, -0.02], [0.4, 0.04], [0.7, -0.02]]), -7, 0.42, Pose({ p: [-2, 0, chave(u, [[0, 0], [0.45, 4], [0.7, 0]])], bE: [46, -6, 80], aE: 104, bD: [32, 0, 64], aD: 134, dE: 0.2, dD: 0.15, mD: -6, oE: 9, oD: 9, n: [chave(u, [[0.1, 9], [0.42, -4], [0.62, 9]]), 0, 0], c: [chave(u, [[0, -3], [0.15, -9], [0.42, -20], [0.62, -10], [1, -7]]), chave(u, [[0, 12], [0.42, 6], [0.8, 0]]), chave(u, [[0, -3], [0.42, 6], [0.8, -2]])] }), chaveRosto(u, [[0.05, 'entre'], [0.3, { ...EXPR.sorriso, sorr: 0.5 }], [0.45, 'sorriso'], [0.8, { ...EXPR.gargalhada, mand: 0.4 }]]), { fecha: 0, olhar: [10, chave(u, [[0.1, 2], [0.42, 10], [0.7, 2]])] }); },
+    cam(u) { parada(painelX - 1.55, painelY - 1.2, -7, 1.95, 25.5); banco(painelY - 2.1); },
+  },
   agua: { em(u, s) { const x = mx(112), z = -2.5, y = u < 0.2 ? mix(17, NIVEL.rio - 2.2, (u / 0.2) ** 2) : u < 0.75 ? NIVEL.rio - 3.9 - Math.sin(s * 5) * 0.25 - suave(u, 0.55, 0.75) * 3 : -20; bota(HEROI, x, y, z, 0.5, u < 0.2 ? PO.despenca : oscila(s * 9, PO.nada1, PO.nada2), 'esforco', { r: 12, solto: true }); if (u > 0.17 && !this.foi) { this.foi = true; respingo(x, NIVEL.rio, z, 1.3); SFX.splash(); } if (u > 0.2 && u < 0.7 && Math.random() < 0.2) solta(2, [x, NIVEL.rio, z], [0, 3, 0], [1.4, 1.4, 1], { cor: ['#bfe4ff', '#ffffff'], tam: 0.07, vida: 0.6 }); }, cam(u) { roda(V3(mx(112), NIVEL.rio + 1.2, -2.5), -0.06, 0.36, 8.6 - u, 32); } },
-  aflicao: { em(u, s) { bota(MOCA, painelX - 0.35, my(PISO), -7, 0, mais(PO.aflita, { c2: Math.sin(s * 4) * 6, c0: 6, p2: Math.sin(s * 4) * -3 }), 'grito', { r: 10, fecha: 0.95 }); if (u > 0.3 && !this.foi) { this.foi = true; solta(46, [painelX - 3.1, painelY, -12.4], [0, 1.6, 1.4], [2.2, 2.6, 1], { cor: ['#ff1a24', '#c4060e', '#7a0008'], tam: 0.1, vida: 1.5, area: 0.5, g: 8 }); SFX.snap(); } }, cam() { roda(cabecaDe(MOCA), 0.06, -0.1, 3.0, 30, -0.42, -0.25); } },
-  rosto: { em(u, s) { const q = suave(u, 0.18, 0.38) * (1 - suave(u, 0.68, 0.86)); bota(HEROI, mx(150), my(130), Z.ledge, -1.15, misturar(mais(PO.parado, { c0: 8, n0: 4 }), Pose({ c: [16, 0, 0], bE: [93, 7, 32], aE: 113, dE: 0.15, mE: 10 }), q), 'neutro', { r: 9, fecha: q > 0.6 ? 1 : 0.3, olhar: [0, -8] }); }, cam(u) { roda(cabecaDe(HEROI), -0.05, 0.02, 1.75, 26, -0.05, -0.06); } },
-  surpresa: { em(u, s) { const v = u > 0.36; bota(MOCA, painelX, my(PISO), -7, v ? 0.42 : 0.2, u < 0.72 ? mais(PO.maosPeito, { c0: -6, c2: 5 }) : mais(PO.maosBoca, { bE0: -44, bE2: -30, c2: 6 }), u < 0.7 ? 'grito' : 'sorriso', { r: 7, olhar: [10, 0] }); }, cam(u) { if (u < 0.36) mira(V3(painelX - 1.04, painelY, -12.6 + distPara(alturaDe(2.4, 1.95 - u * 0.6), 28)), V3(painelX - 1.04, painelY, -12.6), 28); else roda(cabecaDe(MOCA), -0.06, -0.05, 2.1, 28, 0.12, -0.22); }, so: u => u >= 0.36 },
-  rosto2: { em(u, s) { bota(HEROI, mx(82), my(PISO), -7, -1.2 - 0.55 * Math.sin(suave(u, 0.2, 0.9) * Math.PI), mais(PO.parado, { c0: mix(12, 0, suave(u, 0.55, 0.95)), n0: mix(1, 0, suave(u, 0.55, 0.95)) }), 'neutro', { r: 10, fecha: u < 0.5 ? 0.45 : 0 }); }, cam() { roda(cabecaDe(HEROI), -0.08, 0.02, 1.65, 26, -0.04, -0.05); } },
+  // mãos no rosto; o coração estilhaça e ela se esconde atrás dos braços
+  aflicao: {
+    em(u, s) {
+      const q = suave(u, 0.06, 0.14), v = Math.sin(s * 7) * 2.5;
+      naCabeca('MOCA', painelX - 1.26 + 0.26, painelY - 0.98 + 0.1 * q, -7, 0, misturar(bracos([57, -3, 19], 141, { dE: 0.1, dD: 0.1, oE: 14, oD: 14, c: [2, 0, 3] }), bracos([93, -33, -44 + 9 * Math.sin(s * 5)], 106, { dE: 0.25, dD: 0.25, oE: 14, oD: 14, p: [4, 0, v * 0.4], n: [15, 0, 0], c: [17, 0, v] }), q), chaveRosto(u, [[0, 'aflita'], [0.3, { ...EXPR.aflita, fecS: 1, fecI: 0.6 }]]), { fecha: chave(u, [[0.05, 0.1], [0.14, 1]]) });
+      if (u > 0.24 && !this.foi) { this.foi = true; solta(60, [painelX - 3.12, painelY, -12.4], [0, 1.2, 1.2], [2.2, 2.4, 1], { cor: ['#ff1a24', '#c4060e', '#7a0008'], tam: 0.12, vida: 1.5, area: 0.6, g: 8 }); SFX.snap(); }
+    },
+    cam() { parada(painelX - 1.26, painelY - 1.2, -7, 2.1, 25); banco(painelY - 2.1); },
+  },
+  // perfil: ergue a cabeça de boca aberta, enxuga a testa com o braço e olha para cima
+  rosto: {
+    em(u, s) {
+      const q = suave(u, 0.3, 0.42) * (1 - suave(u, 0.62, 0.74)), c0 = chave(u, [[0, 36], [0.14, 2], [0.32, 4], [0.42, 14], [0.6, 12], [0.74, -4], [0.88, -14], [1, -18]]);
+      naCabeca('HEROI', mx(150) + chave(u, [[0, 0.36], [0.14, 0.24], [0.45, 0.24], [0.74, 0.25], [1, 0.24]]), my(130) + 5.3 + chave(u, [[0, 0.06], [0.14, 0.1], [0.45, 0.1], [0.75, 0.07], [1, 0.05]]), Z.ledge, -1.27, misturar(Pose({ n: [c0 * 0.35, 0, 0], c: [c0 * 0.65, 0, 0], bD: [60, 0, 60], aD: 100 }), Pose({ n: [c0 * 0.35, 0, 0], c: [c0 * 0.65, 0, 0], bD: [122, 0, 60], aD: 102, dD: 0.4 }), q), chaveRosto(u, [[0, 'neutro'], [0.14, { ...EXPR.cansado, mand: 0.3, sobT: 0, sobB: 0.45 }], [0.4, 'esforco'], [0.7, { ...EXPR.cansado, mand: 0.34, sobT: 0, sobB: 0.3 }], [0.9, 'espia']]), { r: 20, fecha: q > 0.5 ? 1 : u < 0.08 ? 0.6 : 0.26, olhar: [0, chave(u, [[0.1, -8], [0.7, 0], [0.9, 12]])] });
+    },
+    cam(u) { parada(mx(150) + 0.02, my(130) + 5.24, Z.ledge, 0.96, 28); parede(mx(150) - 0.15, my(130) + 5.3, Z.ledge - 1.8); },
+  },
+  // o coração, ela de boca aberta, o coração de novo; o susto vira riso e a mão vem tapar a boca
+  surpresa: {
+    em(u, s) { const m = suave(u, 0.7, 0.82); naCabeca('MOCA', painelX, my(PISO) + 4.95, -7, 0.5, misturar(Pose({ n: [9, 0, 0], c: [-7, 0, 3], bE: [6, 12, 20], bD: [6, 12, 20], oE: 9, oD: 9 }), Pose({ n: [9, 0, 0], c: [-4, -6, 5], bE: [54, -8, 34], aE: 143, dE: 0.6, mE: 14, bD: [6, 12, 20], oE: 14, oD: 9 }), m), chaveRosto(u, [[0.36, 'oh'], [0.46, 'sorriso'], [0.6, { ...EXPR.sorriso, fecI: 0.6, mand: 0.32 }], [0.85, { ...EXPR.riso, fecI: 0.7 }]]), { fecha: chave(u, [[0.5, 0], [0.7, 0.35], [0.9, 0.7]]), olhar: [6, 0] }); },
+    cam(u) { if (this.so(u)) { parada(painelX + 0.03, my(PISO) + 4.95 - 0.14, -7, 1.14, 28); banco(my(PISO) + 5.1); } else mira(V3(painelX - 1.04, painelY, -12.6 + distPara(alturaDe(2.4, 1.95 - u * 0.6), 28)), V3(painelX - 1.04, painelY, -12.6), 28); }, so: u => u > 0.11 && u < 0.18 || u >= 0.26,
+  },
+  // perfil colado, olhando para o chão; vira a nuca e volta de boca aberta
+  rosto2: { em(u, s) { const c0 = chave(u, [[0, 42], [0.42, 40], [0.6, 6], [0.71, -2], [0.86, -2], [1, 20]]); naCabeca('HEROI', mx(82) + chave(u, [[0.36, 0.27], [0.57, 0.2], [0.7, 0.13], [0.86, 0.13], [1, 0.29]]), my(PISO) + 5.3 + chave(u, [[0.45, 0.12], [0.7, 0.09], [1, 0.12]]), -7, chave(u, [[0.36, -1.32], [0.56, -2.35], [0.6, -2.3], [0.71, -1.24], [0.86, -1.24], [1, -1.3]]), Pose({ n: [c0 * 0.4, 0, 0], c: [c0 * 0.6, 0, 0] }), chaveRosto(u, [[0.5, { ...EXPR.neutro, sobB: 0.4 }], [0.7, { ...EXPR.cansado, mand: 0.32, sobT: 0, sobB: 0.4 }], [1, { ...EXPR.entre, sobB: 0.35 }]]), { r: 24, fecha: u < 0.45 || u > 0.92 ? 0.6 : 0.3, olhar: [0, 0] }); }, cam() { parada(mx(82) + 0.06, my(PISO) + 5.28, -7, 0.86, 28); parede(mx(82) + 0.15, my(PISO) + 5.3, -8.7); } },
   beira: { em(u, s) { bota(MOCA, mx(MOCA_BEIRA), my(PISO), -7, 0.7 + (u < 0.55 ? s * 4.2 * (1 - u) : 0), u < 0.3 ? PO.voa : oscila(s * 8, PO.beira1, PO.beira2), 'grito', { r: 12 }); }, cam(u) { roda(V3(mx(MOCA_BEIRA + 5), my(PISO) + 2.6, -7), 0.12, 0.03, 9.6 - u, 30); } },
-  cabeca: { em(u, s) { bota(MOCA, mx(MOCA_BEIRA), my(PISO), -7, 0, mais(PO.jogaCabeca, { c2: Math.sin(s * 6) * 7, c0: 26, n0: 8 }), 'grito', { r: 9, fecha: 0.8 }); }, cam(u) { roda(cabecaDe(MOCA), 0.12, -0.14, 2.3 - 0.25 * u, 28, 0, -0.12); } },
+  // cabeça para trás, a boca escancarada; os braços sobem por trás e no fim ela se curva com as mãos na nuca
+  cabeca: {
+    em(u, s) {
+      const q = suave(u, 0.34, 0.56), f = suave(u, 0.86, 0.92), v = Math.sin(s * 8) * 1.5;
+      naCabeca('MOCA', mx(MOCA_BEIRA), my(PISO) + 4.95 + mix(0.02, -0.28, f), mix(-7, -7.6, f), 0, misturar(misturar(Pose({ p: [-4, 0, 0], n: [-13, 0, 0], c: [-23, 0, v] }), bracos([168, 26, 20], 96, { p: [-4, 0, 0], n: [-13, 0, 0], c: [-24, 0, v], dE: 0.2, dD: 0.2 }), q), bracos([116, -17, -12], 120, { n: [12, 0, 0], c: [28, 0, 0], dE: 0.35, dD: 0.35 }), f), 'brado', { r: 24, fecha: 0.72 });
+    },
+    cam(u) { parada(mx(MOCA_BEIRA), my(PISO) + 4.95 - 0.23, -7, 1.0, 28); banco(my(PISO) + 5.4); },
+  },
   direcao: { em() { }, cam(u) { mira(V3(-8 + u * 3, 21, 14), V3(-14 + u * 3, 27.5, -26), 30); }, vazio: true },
+  // abraço colado: ele de costas com o rosto virado, ela sorri por cima do ombro dele; o coração cresce da esquerda até tomar a tela
   casal: {
-    em(u, s) { const x = mx(66), z = -7, g = -1.42 + s * 0.1; abraco(x, my(PISO), z, g, s); const k = suave(u, 0.18, 0.9); coracaoGrande.visible = u > 0.12; const c = V3(x, my(PISO) + 4.7, z); coracaoGrande.position.set(c.x - mix(2.1, 0, suave(u, 0.35, 0.95)), c.y + mix(0.5, 0, k), c.z + mix(-2.4, 3.9, k)); coracaoGrande.scale.setScalar(mix(0.35, 3.6, k * k) * (1 + 0.06 * Math.pow(Math.max(0, Math.sin(s * 7)), 5))); coracaoGrande.rotation.set(0, Math.sin(s * 2) * 0.12, 0); },
-    cam() { roda(V3(mx(66), my(PISO) + 4.7, -7), 0, 0, 3.4, 28, -0.2, 0); },
+    em(u, s) {
+      const v = Math.sin(s * 2.2) * 1.4, x = painelX - 0.24, y = painelY - 0.9;
+      naCabeca('HEROI', x, y, -7, -2.35, Pose({ bE: [58, 8, 60], aE: 74, bD: [58, 6, 58], aD: 78, p: [0, 0, v], n: [8, 30, -6], c: [12, 46, -14] }), { ...EXPR.entre, fecS: 0.8 }, { fecha: 0.88, r: 8 });
+      naCabeca('MOCA', x - 0.49, y - 0.12, -7.2, 0.45, Pose({ bE: [70, 20, 60], aE: 50, bD: [106, 8, 86], aD: 90, dD: 0.25, p: [0, 0, v], n: [6, 0, 6], c: [8, 0, 12] }), 'sorriso', { fecha: 0.88, r: 8 });
+      coracaoGrande.visible = u > 0.12; coracaoGrande.position.set(painelX - 0.95 + chave(u, [[0.12, -0.55], [0.3, -0.72], [0.45, -0.7], [0.6, -0.3], [0.75, 0]]), painelY - 1.25 + chave(u, [[0.12, 0.24], [0.45, 0.06], [0.75, 0.1]]), -6.3); coracaoGrande.scale.setScalar(chave(u, [[0.12, 0.12], [0.2, 0.24], [0.32, 0.4], [0.46, 0.62], [0.6, 1.1], [0.76, 2.3]]) * (1 + 0.05 * Math.pow(Math.max(0, Math.sin(s * 7)), 5))); coracaoGrande.rotation.set(0, Math.sin(s * 2) * 0.1, 0);
+    },
+    cam() { parada(painelX - 0.95, painelY - 1.25, -7, 2.35, 25); banco(painelY - 2.35); },
   },
 };
 function abraco(x, y, z, g, s) {
@@ -72,6 +149,13 @@ const espelha = p => { const v = new Float32Array(NCH); for (let i = 0; i < NCH;
 function duoCam(u) { const xm = mx(girl.x), xh = xm + mx(DUO_DX) - mx(0), q = suave(u, 0.42, 0.7); roda(V3(mix((xm + xh) / 2, xh, q), my(PISO) + mix(3.1, 3.7, q), -7), -0.14 + u * 0.4, 0.05, mix(9.2, 5.8, q), 30); }
 
 // ---------- corações acesos no painel ----------
+// nos planos do vídeo quem pisca ou se parte é o coração da esquerda
+function coracaoAceso(s, k) {
+  const it = montagem.item, u = it && it.tipo === 'close' ? montagem.t / duracaoPlano(it) : 0;
+  if (!s && it && it.nome === 'olha') return k > 0 || u > 0.21 && u < 0.32 || u > 0.45 && u < 0.57 || u > 0.71;
+  if (!s && it && it.nome === 'aflicao') return k > 0 ? k <= hero.hp : u < 0.24;
+  return k < coracoesPainel3d(s);
+}
 function coracoesPainel3d(s) {
   const it = montagem.item;
   if (state === 'play' || state === 'over') return s ? villain.hp : it && it.nome === 'aflicao' && montagem.t < 0.3 * duracaoPlano(it) ? hero.hp + 1 : hero.hp;
@@ -127,9 +211,9 @@ function encenar(dt, t) {
   const it = montagem.item, chave = it ? it.tipo + (it.nome || '') + it.a : state === 'over' && stateT >= 40 ? 'fim' : state === 'title' ? 'titulo' : state === 'win' ? 'win' : visao.geral ? 'geral' : 'jogo', novo = chave !== planoAtual;
   if (novo) { planoAtual = chave; corteAtores = true; visao.pronta = false; for (const a of [HEROI, VILAO, MOCA]) { a.primeira = true; a.ant = null; } limpaParticulas(); for (const k in PLANOS) PLANOS[k].foi = false; if (chave !== 'win') PLANOS.casal.cor = false; }
   const s = montagem.t / 60, u = it ? clamp(montagem.t / duracaoPlano(it), 0, 1) : 0, passa = () => { for (const a of [HEROI, VILAO, MOCA]) if (a.raiz.visible) a.passo(dt); corteAtores = false; };
-  fundoVermelho.visible = cartaoEstouro.visible = coracaoGrande.visible = false; let qual = cena;
+  fundoVermelho.visible = cartaoEstouro.visible = coracaoGrande.visible = paredao.visible = false; for (const g of COISAS.banco) g.visible = false; for (const m of COISAS.agua) m.visible = true; let qual = cena;
   if (it && it.tipo === 'close') { const P = PLANOS[it.nome]; HEROI.raiz.visible = VILAO.raiz.visible = MOCA.raiz.visible = false; P.em(u, s); if (P.so && !P.so(u)) MOCA.raiz.visible = false; passa(); P.cam(u, s); }
-  else if (it && it.tipo === 'olhos') { HEROI.raiz.visible = VILAO.raiz.visible = false; const o = [-1, 0.1, 1, 0][Math.floor(s / 0.75) % 4]; bota(MOCA, painelX, my(PISO), -7, 0, mais(PO.mParada, { q2: -4, p2: 3, c2: 3, c0: -4 }), 'neutro', { olhar: [o * 17, 0], fecha: s % 2.2 > 2.08 ? 1 : 0 }); passa(); roda(cabecaDe(MOCA), 0, 0, 0.7, 20, 0, 0.045); }
+  else if (it && it.tipo === 'olhos') { HEROI.raiz.visible = VILAO.raiz.visible = false; const o = [-1, 0.1, 1, 0][Math.floor(s / 0.75) % 4]; bota(MOCA, painelX, my(PISO), -7, 0, mais(PO.mParada, { q2: -4, p2: 3, c2: 3, c0: -4 }), 'neutro', { olhar: [o * 17, 0], fecha: s % 2.2 > 2.08 ? 1 : 0 }); passa(); const c = olhosDe(MOCA); parada(c.x, c.y, c.z, 0.4, 20); }
   else if (it && it.tipo === 'logo') { cameraLogo(quadroVideo()); qual = cenaLogo; }
   else if (it && it.tipo === 'duo') { VILAO.raiz.visible = true; vestir(VILAO, villain.dir, villain.x, villain.y, CENAZ.vil, poseVilao()); duoEm(u, s); passa(); duoCam(u); }
   else if (it && it.tipo === 'paineis') { atoresDoJogo(dt); passa(); mira(V3(painelX - 0.6 + u * 0.6, painelY - 0.4, -13 + distPara(alturaDe(9.4, 5.6 - u * 0.5), 30)), V3(painelX, painelY - 0.1, -13), 30); }

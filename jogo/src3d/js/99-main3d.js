@@ -38,7 +38,7 @@ async function comecar() {
   A.modelos = null; layout(); addEventListener('resize', layout);
   await diz('acendendo as luzes'); render3d(1 / 60); aviso.remove();
   if (DBG) window.__jogo = {
-    get state() { return state; }, hero: () => hero, villain: () => villain, croc: () => croc, girl: () => girl, PLATS, setState, startGame, keys, pressed, visao, CAM, REN, cena, HEROI, MOCA, VILAO, JACARE, layout, CENAZ, PO, IDX, mais, bota, T3, Pose,
+    get state() { return state; }, hero: () => hero, villain: () => villain, croc: () => croc, girl: () => girl, PLATS, setState, startGame, keys, pressed, visao, CAM, REN, cena, HEROI, MOCA, VILAO, JACARE, layout, CENAZ, PO, IDX, mais, bota, T3, Pose, roda, mira, cabecaDe, EXPR, misturarRosto, PLANOS,
     setHero: (x, y) => { hero.x = x; hero.y = y; hero.lifting = false; hero.vy = 0; hero.ground = findLanding(x, y - 1, y + 1); corteAtores = true; visao.pronta = false; }, FOGO, playFrames: () => playFrames, setPlayFrames: n => { playFrames = n; }, setVillain: o => Object.assign(villain, o), setGirl: o => Object.assign(girl, o), setPaused: v => { paused = v; }, congelar: v => { congelado = v; }, gameOver: () => startGameOver(), setCaption: c => { caption = c; }, frame: () => frame, stateT: () => stateT,
     fastForward: n => { for (let i = 0; i < n; i++) update(); }, anda: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { update(); render3d(dt); } }, montagem, pulaMontagem: () => { while (montagem.item) { montagem.t = 1e9; passoMontagem(); } }, tocar, close, CL, GRADE, gradeDy, ALC, alcapaoFase, VAO, vao, setFeitos: o => Object.assign(feitos, o), raio: () => raio, startWin, render, iniciaRaio, duracaoPlano,
   };

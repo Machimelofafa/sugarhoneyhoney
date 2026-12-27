@@ -36,7 +36,7 @@ function matAgua(modo) {
 }
 const ONDA = { value: new T3.Vector4(0, 0, 0, 0) };              // anel de respingo: x, z, raio, força
 function montarAgua() {
-  const e = mx(96), d = mx(265), q = (g, m) => { const o = new T3.Mesh(g, m); cena.add(o); return o; };
+  const e = mx(96), d = mx(265), q = (g, m) => { const o = new T3.Mesh(g, m); cena.add(o); (COISAS.agua = COISAS.agua || []).push(o); return o; };
   const rio = matAgua('alto'); q(new T3.PlaneGeometry(260, 204.4).rotateX(-Math.PI / 2).translate(e + 130, NIVEL.rio, 4.4 - 102.2), rio); q(new T3.PlaneGeometry(220, 188).rotateX(-Math.PI / 2).translate(e - 110, NIVEL.rio, -106), rio);
   const c0 = mx(129.4), perf = [[0, 0], [0.16, -0.05], [0.34, -0.25], [0.46, -0.8], [0.56, -2.5], [0.66, NIVEL.baixo - NIVEL.rio]], P = [], I = [], n = 24;
   perf.forEach(([z, y], j) => { for (let i = 0; i <= n; i++) P.push(c0 + (d - c0) * i / n, NIVEL.rio + y, 4.4 + z); if (j) for (let i = 0; i < n; i++) { const a = (j - 1) * (n + 1) + i, b = a + n + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } });

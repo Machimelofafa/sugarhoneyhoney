@@ -95,14 +95,17 @@ const APOIOC = [['quadril', [0, 0, -0.02], 0.11], ['peito', [0, 0.05, -0.02], 0.
 class Ator {
   constructor(d, jeito) {
     Object.assign(this, montarModelo(d)); this.jeito = jeito; this.v = Pose(); this.alvo = this.v; this.dir = 1; this.giro = 0; this.g = 0; this.rapidez = 14;
-    this.raiz.scale.setScalar(ESC); this.pos = V3(0, 0, 0); this.vel = V3(0, 0, 0); this.ant = null; this.pisca = 1 + Math.random() * 3; this.olhar = [0, 0]; this.solto = false; this.primeira = true;
+    this.raiz.scale.setScalar(ESC); this.pos = V3(0, 0, 0); this.vel = V3(0, 0, 0); this.ant = null; this.pisca = 1 + Math.random() * 3; this.olhar = [0, 0]; this.r = valoresDe('neutro'); this.alvoR = this.r; this.vivo = 22; this.solto = false; this.primeira = true; this.cab = [0, 0, 0, 0];
     if (this.osso.saia0) this.saia = Array.from({ length: 10 }, (_, i) => ({ a: 0, w: 0, t: 0, u: 0, d: V3(Math.sin(i / 10 * Math.PI * 2), 0, Math.cos(i / 10 * Math.PI * 2)) }));
   }
   // pose escrita para a direita; olhando para a esquerda troca os lados
   pose(p, rapidez) { if (this.dir < 0 && !this.semEspelho) { const v = new Float32Array(NCH); for (let i = 0; i < NCH; i++) v[TROCA[i][0]] = p[i] * TROCA[i][1]; p = v; } this.alvo = p; if (rapidez) this.rapidez = rapidez; }
+  // expressão: um nome de EXPR ou um objeto de canais
+  rosto(e, rapidez = 22) { this.alvoR = valoresDe(e); this.vivo = rapidez; }
   passo(dt) {
     const k = this.primeira ? 1 : 1 - Math.exp(-this.rapidez * dt), v = this.v;
     for (let i = 0; i < NCH; i++) v[i] += (this.alvo[i] - v[i]) * k;
+    const kr = this.primeira ? 1 : 1 - Math.exp(-this.vivo * dt); for (let i = 0; i < NCAN; i++) this.r[i] += (this.alvoR[i] - this.r[i]) * kr;
     let dg = this.giro - this.g; dg = Math.atan2(Math.sin(dg), Math.cos(dg)); this.g += dg * (this.primeira ? 1 : 1 - Math.exp(-11 * dt));
     this.aplicar(dt); this.primeira = false;
   }
@@ -125,10 +128,11 @@ class Ator {
       o['ponta' + L].quaternion.setFromAxisAngle(EX, Math.min(0, G('p' + L + 0) + 8) * RAD);
       eul.set((G('olho1') + this.olhar[1]) * RAD, (G('olho0') + this.olhar[0]) * RAD, 0); o['olho' + L].quaternion.setFromEuler(eul);
     }
-    // piscar
+    // rosto: os canais, a piscada (as pálpebras também acompanham o olhar) e os vincos que cada canal acende
     this.pisca -= dt; if (this.pisca < -0.16) this.pisca = 1.4 + Math.random() * 3.4;
-    const f = this.fecha !== undefined ? this.fecha : this.pisca < 0 ? Math.sin(-this.pisca / 0.16 * Math.PI) : 0;
-    o.palpE.quaternion.setFromAxisAngle(EX, f * 1.15 - 0.15); o.palpD.quaternion.copy(o.palpE.quaternion);
+    const c = this.cara.v, q = this.r, f = this.fecha !== undefined ? this.fecha : this.pisca < 0 ? Math.sin(-this.pisca / 0.16 * Math.PI) : 0; c.set(q);
+    const inf = clamp(q[ICAN.fecI], 0, 1) * 0.55, desce = clamp(this.olhar[1] / 40, -0.12, 0.45); c[ICAN.fecI] = inf; c[ICAN.fecS] = clamp(Math.max(q[ICAN.fecS] + desce, f), -0.45, 1) * (1 - inf);
+    this.cara.pesos.set(clamp(q[ICAN.sorr], 0, 1) + clamp(q[ICAN.estica], 0, 1) * 0.35, clamp(q[ICAN.sobB], 0, 1), clamp(q[ICAN.mand] * 1.3 - 0.25, 0, 1), clamp(q[ICAN.fecI] * 1.4 - 0.2, 0, 1));
     // chão: o ponto mais baixo do corpo encosta na altura do piso
     r.rotation.set(0, this.g + G('g0') * RAD, 0); r.position.set(0, 0, 0); r.updateMatrixWorld(true);
     let baixo = 1e9;
@@ -137,8 +141,13 @@ class Ator {
     for (const [n, p, raio] of APOIOC) ve(n, p, raio);
     if (this.semChao) baixo = 0;
     r.position.set(this.pos.x, this.pos.y - baixo + G('y0') * ESC, this.pos.z);
-    if (this.saia) this.balancaSaia(dt);
+    if (this.saia) { this.balancaSaia(dt); this.balancaCabelo(dt); }
     r.updateMatrixWorld(true);
+  }
+  // cabelo solto: pende para baixo quando a cabeça inclina e passa do ponto quando ela para
+  balancaCabelo(dt) {
+    const v = this.v, h = Math.min(dt, 0.033), s = this.cab, G = (k, i) => v[IDX[k + i]] * RAD, soma = i => G('q', i) + G('b', i) + G('p', i) + G('n', i) + G('c', i), alvo = [clamp(-soma(0) * 0.8, -0.75, 0.75), clamp(-soma(2) * 0.8, -0.6, 0.6)];
+    for (let i = 0; i < 2; i++) { if (this.primeira) { s[i] = alvo[i]; s[i + 2] = 0; } else { s[i + 2] += ((alvo[i] - s[i]) * 170 - s[i + 2] * 11) * h; s[i] += s[i + 2] * h; } this.cara.v[NCAN + i] = Math.sin(s[i]); }
   }
   // saia: cada osso é um pêndulo em volta da cintura; as coxas empurram o pano, a velocidade o deixa para trás
   balancaSaia(dt) {

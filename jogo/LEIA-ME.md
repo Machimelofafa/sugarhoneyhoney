@@ -38,12 +38,16 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
 - `ferramentas/teste-percurso.js` — percurso automático (fogo → escada → esteira → luta → jacaré → rolante → abraço)
   para colar no console; `ferramentas/grava.js` grava esse percurso em PNGs para conferir glitches.
 - `3d/index.html` — a versão 3D, também num arquivo só e **gerada** pelo `montar.py`. Junta os módulos comuns de `src/js`
-  (`30 40 50 60 65 67 70 84 90`) com os de `src3d/js`: `00-base3d` escala e dados · `71-modelos` tinta de quadrinho, rosto
-  pintado, contorno · `72-poses` poses e esqueleto · `73-cenario` fase modelada · `74-efeitos` água, fogo, raio, cacos, luzes ·
-  `76-atores3d` estado → pose e profundidade · `78-cenas` câmera e planos da montagem · `82-saida3d` contorno, brilho, HUD ·
+  (`30 40 50 60 65 67 70 84 90`) com os de `src3d/js`: `00-base3d` escala e dados · `71-modelos` tinta de quadrinho e contorno · `72-poses` poses e esqueleto · `73-cenario` fase modelada · `74-efeitos` água, fogo, raio, cacos, luzes ·
+  `76-atores3d` estado → pose e profundidade · `77-rosto` expressões e pintura do rosto · `78-cenas` câmera e planos da montagem · `82-saida3d` contorno, brilho, HUD ·
   `99-main3d` laço. Um módulo comum não pode usar nada que só exista em um dos lados.
 - `ferramentas/3d/` — `npm install` e depois `node esculpir.mjs hero|vil|girl|croc` (modelos, em `atlas/modelos3d/`),
   `node logo.mjs <archivo-black.woff>` (contornos do letreiro) e `node vendor.mjs` (three.js reduzido, em `src3d/vendor/`).
+- Rostos da versão 3D: cada ator tem uma cabeça só, esculpida em `cabeca.mjs` com a boca entreaberta. `77-rosto` a deforma
+  por canais (mandíbula, cantos da boca, "ó", lábios, sobrancelhas, pálpebras); uma expressão em `EXPR` é um punhado de
+  valores nesses canais, e uma passa para a outra sem corte. A moça tem mais dois canais, para o balanço do cabelo.
+- Planos fechados da versão 3D (`PLANOS`, em `78-cenas`): cada um segue os quadros do vídeo por quadros-chave
+  (`chave`, `chaveRosto`), com `u` de 0 a 1 ao longo do plano.
 - `antigo/` — a versão com atores desenhados à mão, só de referência.
 
 Teclas: ← → andar · Z ou ↑ pular · ↓ abaixar · X soco (e dar a mão) · C chute · P pausa · T filtro de TV · M som.
