@@ -63,7 +63,7 @@ const PERTO = 0.5, LONGE = 160; let mAtual = null;
 function enviaCena(L, luzes, alvo, raioS) {
   const d = dUbo, w = alvos.w, h = alvos.h, vp = M4.vezes(M4.lente(CAM.tan, w / h, PERTO, LONGE), M4.olha(CAM.olho, CAM.alvo, CAM.cima)); cena.vp = vp; cena.olho = CAM.olho; cena.sol = V.norma(L.sol); cena.giro = CAM.giro;
   // a sombra cobre um círculo em volta do que se olha, preso à grade dela para não tremer
-  const s = cena.sol, base = M4.olha(s, [0, 0, 0]), px = 2 * raioS / ladoSombra, c = M4.aplica(base, alvo), q = [Math.round(c[0] / px) * px, Math.round(c[1] / px) * px, c[2]]; const mv = base.slice(); mv[12] -= q[0]; mv[13] -= q[1]; mv[14] -= q[2]; const somb = M4.vezes(M4.reta(raioS, raioS, -34, 34), mv);
+  const s = cena.sol, base = M4.olha(s, [0, 0, 0]), px = 2 * raioS / ladoSombra, c = M4.aplica(base, alvo), q = [Math.round(c[0] / px) * px, Math.round(c[1] / px) * px, c[2]]; const mv = base.slice(); mv[12] -= q[0]; mv[13] -= q[1]; mv[14] -= q[2]; const somb = M4.vezes(M4.reta(raioS, raioS, -34, 34), mv); cena.somb = somb;
   d.set(vp, 0); d.set(M4.inversa(vp), 16); d.set(somb, 32); d.set([...CAM.olho, 1], 48); d.set([...s, 1 / ladoSombra], 52); d.set([...L.solCor, 0], 56); const cl = cena.clarao; d.set([L.ceu[0] + cl * 0.9, L.ceu[1] + cl * 0.95, L.ceu[2] + cl * 1.3, 0], 60); d.set([...L.chao, 0], 64); d.set([...V.norma(L.contra), 0], 68); d.set([...L.contraCor, 0], 72); d.set([L.nevoa[0] + cl * 0.2, L.nevoa[1] + cl * 0.22, L.nevoa[2] + cl * 0.4, L.perto], 76); d.set([cena.t, L.exposicao, 1, finura], 80);
   d.fill(0, 84); luzes.slice(0, NLUZ).forEach((l, i) => { d.set([...l.p, l.r], 84 + i * 4); d.set([...l.c, 0], 132 + i * 4); }); gl.bindBuffer(gl.UNIFORM_BUFFER, ubo); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d);
 }

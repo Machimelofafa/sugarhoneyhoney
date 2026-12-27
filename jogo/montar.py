@@ -47,11 +47,9 @@ print('index.html:', len(html), 'bytes')
 
 # ---------- versão 3D: 3d/index.html ----------
 # É o mesmo jogo, com os mesmos dados e módulos; só a saída muda (85-saida e 99-main dão lugar aos módulos de src3d/js).
-# De dados, ela troca a folha dos atores pelos corpos em volume (ferramentas/relevo/corpos.py) e o vídeo do letreiro final pelos
-# contornos das letras, e leva a mais o relevo dos planos fechados e dos olhos (ferramentas/relevo/relevo.py).
+# De dados, ela larga a folha dos atores (lá eles são esculpidos em blocos: src3d/js/84-corpos3d.js), troca o vídeo do letreiro final pelos
+# contornos das letras e leva a mais o relevo dos planos fechados e dos olhos (ferramentas/relevo/relevo.py).
 s3 = aqui / 'src3d'
-corpo = json.loads((at / 'corpo.json').read_text(encoding='utf-8'))
-cenario['corpo'] = corpo | {'cor': dataurl(at / 'corpo_cor.webp', 'image/webp'), 'cor2': dataurl(at / 'corpo_cor2.webp', 'image/webp'), 'z': dataurl(at / 'corpo_z.png', 'image/png')}
 cenario['relevo'] = {k: dataurl(at / f'{k}.png', 'image/png') for k in ('closes_z', 'olhos_z')}
 cenario['logo3d'] = json.loads((at / 'logo3d.json').read_text(encoding='utf-8'))
 cenario['atlas'].pop('img'); cenario['logo']['img'] = ''; cenario['hd'].pop('placa')

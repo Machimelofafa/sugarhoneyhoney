@@ -1,5 +1,4 @@
 """Relevo dos planos fechados da versão 3D: dá profundidade aos quadros reais do vídeo, sem mudar um pixel deles.
-(Os corpos dos atores são de corpos.py, que usa daqui infla() e materiais().)
 
 Entrada: closes.png e olhos.png (jogo/atlas/). Saída, na mesma disposição de cada folha:
   closes_z.png  quanto cada bloco avança em direção à câmera (0 = fundo do plano)

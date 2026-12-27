@@ -16,7 +16,7 @@ function destinoCamera() {
   if (state === 'over' && stateT >= 40) return Object.assign(frente(4.6 / FECHADA, 0.5, 0.08), { sobe: 0.1 });
   if (tipo === 'paineis') { const c = palco.caixas[0], u = suave(montagem.t, 0, 100); return { alvo: [c.x0 + c.c * 2, c.y, c.z], dist: mix(9.6, 7.6, u), giro: mix(-0.55, 0.25, u), sobe: mix(-0.14, 0.02, u), tan: FECHADA, vel: 1e3, raio: 6 }; }
   if (tipo === 'geral') { const u = suave(montagem.t, 0, 165), k = 1 - u; return Object.assign({}, GERAL3, { giro: 0.75 * k, sobe: 0.2525 + 0.13 * k, dist: mix(33, 42.34, u), alvo: [k * 0.6, 3.46 + k * 0.4, -5], vel: 1e3 }); }
-  if (state === 'win') { const p = ator3.duo ? ator3.duo.p : [0, TETO, ZTETO], u = suave(montagem.t, 0, 280); return { alvo: [p[0] + 0.9 * (1 - u) + 0.3, p[1] + 1.4, p[2]], dist: mix(11.5, 7.8, u), giro: mix(-0.62, 0.55, u), sobe: mix(0.24, 0.06, u), tan: FECHADA, vel: 1e3, raio: 9 }; }
+  if (state === 'win') { const p = ator3.duo ? ator3.duo.p : [0, TETO, ZTETO], x = ator3.duo ? ator3.duo.meio : 0, u = suave(montagem.t, 0, 280); return { alvo: [x, p[1] + mix(1.35, 1.6, u), p[2]], dist: mix(11.8, 7.4, u), giro: mix(-0.62, 0.42, u), sobe: mix(0.22, 0.05, u), tan: FECHADA, vel: 1e3, raio: 9 }; }
   if (visao.geral) { const [a, b] = bal(0.02, 0.006); return Object.assign({}, GERAL3, { giro: a, sobe: GERAL3.sobe + b, vel: 3 }); }
   const e = ator3.hero, p = e ? e.p : [6, 0, -1], [g, s, d] = ANGULO[e ? e.piso : 'pier'] || ANGULO.pier, [a, b] = bal(0.02, 0.008); let x = p[0] + lado3 * 1.35, y = p[1] + 1.75, dist = d, giro = g;
   if (raio) { x = mix(p[0], (VAO_X[0] + VAO_X[1]) / 2, 0.6); y += 0.7; dist = 14.5; giro = 0.1; }

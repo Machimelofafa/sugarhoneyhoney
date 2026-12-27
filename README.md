@@ -8,7 +8,8 @@ até o raio abrir um vão entre ele e a moça.
 
 **Versão 3D:** botão "Jogar em 3D" na tela inicial, ou https://machimelofafa.github.io/sugarhoneyhoney/3d/
 É o mesmo jogo num palco 3D de verdade: o cenário da abertura foi modelado peça por peça, com luz, sombra, água que reflete e
-fogo com volume; os atores são os do vídeo, com o corpo inteiro feito de blocos; e a câmera anda pela fase com o herói.
+fogo com volume; os atores são esculpidos em blocos miúdos, de corpo inteiro, com as cores e as poses do vídeo; e a câmera anda
+pela fase com o herói.
 Precisa de um navegador com WebGL 2.
 
 ## Controles
@@ -40,7 +41,7 @@ embutidos no arquivo.
 - `jogo/atlas/`, `jogo/cenario.json` — assets extraídos do vídeo.
 - `jogo/ferramentas/hd/` — monta o cenário a partir dos quadros de `referencia/` (não precisa do vídeo).
 - `jogo/src3d/` — a versão 3D (WebGL puro): palco, luz, atores em blocos e câmera; as regras vêm dos mesmos módulos de `jogo/src/js/`.
-- `jogo/ferramentas/relevo/` — faz o corpo em volume de cada ator a partir dos próprios quadros do vídeo.
+- `jogo/ferramentas/relevo/` — dá relevo aos planos fechados, que são os quadros reais do vídeo.
 - `jogo/montar.py` — gera `jogo/index.html` e `jogo/3d/index.html` a partir de tudo isso.
 - `jogo/ferramentas/` — scripts de extração do vídeo e testes de percurso.
 - `qa/` — relatório e capturas de teste.

@@ -45,7 +45,7 @@ function start() {
     setHero: (x, y) => { hero.x = x; hero.y = y; hero.lifting = false; hero.vy = 0; hero.ground = findLanding(x, y - 1, y + 1); visao.pronta = false; }, FOGO, playFrames: () => playFrames, setPlayFrames: n => { playFrames = n; },
     setVillain: o => Object.assign(villain, o), setGirl: o => Object.assign(girl, o), setPaused: v => { paused = v; }, congelar: v => { congelado = v; }, gameOver: () => startGameOver(), setCaption: c => { caption = c; }, frame: () => frame, stateT: () => stateT,
     fastForward: (n, cego) => { for (let i = 0; i < n; i++) update(); if (!cego) render(); }, montagem, pulaMontagem: () => { while (montagem.item) { montagem.t = 1e9; passoMontagem(); } }, tocar, close, CL, GRADE, gradeDy, ALC, alcapaoFase, VAO, vao,
-    setFeitos: o => Object.assign(feitos, o), raio: () => raio, passo3: dt => { cena.dt = dt; cena.t += dt; passoAtores(dt); moveCamera(dt); passoFogo(dt, cena.t); passoRespingos(dt); passoPontos(dt); }, startWin, render, qualidade: () => ({ amostras, reduz }),
+    setFeitos: o => Object.assign(feitos, o), raio: () => raio, passo3: dt => { cena.dt = dt; cena.t += dt; passoAtores(dt); moveCamera(dt); passoFogo(dt, cena.t); passoRespingos(dt); passoPontos(dt); }, startWin, render, boneco: { bonecos3, montaPose, desenhaBoneco, pintaCena, MEDIDAS, ESC_POSE, DUETO, ESC_DUETO, espelhaPose, M4, LUZ_PALCO, LUZ_ESTUDIO, juntas, poseDueto, montarCorpos }, qualidade: () => ({ amostras, reduz }),
   };
   document.getElementById('carga').remove();
   if (new URLSearchParams(location.search).get('dbg') === 'step') { render(); return; }
@@ -53,7 +53,7 @@ function start() {
 }
 (async () => {
   if (!gl) throw new Error('sem WebGL 2');
-  pecasImg = await imagem(HD.img); montarMotor(); montarMalhas(); montarVoxels(); montarPalco(); montarAmbiente(); montarNuvens(); montarJacare(); montarCoracoes(); montarCubo(); montarEstouro(); montarCoracaoGrande(); montarLetreiro(); await carregarPlanos(); await carregarCorpos(); start();
+  pecasImg = await imagem(HD.img); montarMotor(); montarMalhas(); montarVoxels(); montarPalco(); montarAmbiente(); montarNuvens(); montarJacare(); montarCoracoes(); montarCubo(); montarEstouro(); montarCoracaoGrande(); montarLetreiro(); await carregarPlanos(); await montarCorpos(); start();
 })().catch(e => {
   console.error(e); const c = document.getElementById('carga') || document.body.appendChild(document.createElement('div')); c.id = 'carga';
   c.innerHTML = 'Este navegador não conseguiu abrir a versão 3D (precisa de WebGL 2).<br><a href="../index.html">Voltar ao jogo original</a>';
