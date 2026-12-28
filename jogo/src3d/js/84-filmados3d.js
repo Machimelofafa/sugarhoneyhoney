@@ -2,18 +2,19 @@
 // Atores filmados: são os do vídeo, ponto por ponto. Cada quadro virou um corpo com volume (ferramentas/filmados): tronco, braços e
 // pernas são peças soltas, com frente, costas e a profundidade de cada uma. De frente, a imagem é a do vídeo, na cor do vídeo; quem
 // arrasta a câmera vê o corpo de lado. O jogo escolhe o quadro, como no original.
+// A cabeça é outra história: cada ator tem uma só, em volume, a mesma em todos os quadros. O quadro só diz onde ela fica e para onde olha.
 // ===================================================================
 const FILME = A.filmados;                              // { cor, prof: folhas; q: { nome: { o: lado, a: âncora, e: pontos do corpo por ponto do quadro, q: quadril, c: cabeça, l: peças } } }
 const PT3 = 1.06 * PXA / 100;                                // um ponto do corpo, no palco
 const filme = { cor: null, prof: null, L: 0, A: 0, malhas: {}, falta: [], tona: -1e4 };
 let PFILME = null, PFILME_S = null;
 async function carregarFilmados() {
-  const [c, z] = await Promise.all([imagem(FILME.cor), imagem(FILME.prof)]); filme.L = c.width; filme.A = c.height; filme.cor = textura({ img: c, mip: true }); filme.prof = bytes(z); filme.LZ = z.width; filme.R = c.width / z.width; FILME.cor = FILME.prof = null; filme.falta = Object.keys(FILME.q);
+  const [c, z, r] = await Promise.all([imagem(FILME.cor), imagem(FILME.prof), imagem(FILME.rosto)]); filme.rosto = textura({ img: r, mip: true }); FILME.rosto = null; filme.L = c.width; filme.A = c.height; filme.cor = textura({ img: c, mip: true }); filme.prof = bytes(z); filme.LZ = z.width; filme.R = c.width / z.width; FILME.cor = FILME.prof = null; filme.falta = Object.keys(FILME.q);
   const vs = sombra => `
 layout(location=0) in vec4 aP; layout(location=1) in vec4 aN; layout(location=2) in vec2 aT; uniform mat4 uM; ${sombra ? '' : 'out vec3 vP; out vec3 vN; out vec3 vT; out vec2 vF;'}
 void main() { vec4 p = uM * vec4(aP.xyz / 256., 1.); ${sombra ? 'gl_Position = uSomb * p;' : 'vP = p.xyz; vN = mat3(uM) * aN.xyz; vF = aN.zw / 127.; vT = vec3(aT, aP.w / 32767.); gl_Position = uVP * p;'} }`;
   PFILME = programa(vs(false), GL_LUZ + `
-in vec3 vP; in vec3 vN; in vec3 vT; in vec2 vF; out vec4 cor; uniform sampler2D tFilme; uniform vec4 uTinta; uniform vec3 uCabelo; uniform float uSombreia, uCorta, uTona;
+in vec3 vP; in vec3 vN; in vec3 vT; in vec2 vF; out vec4 cor; uniform sampler2D tFilme; uniform vec4 uTinta; uniform vec3 uCabelo; uniform float uSombreia, uCorta, uTona, uCabeca;
 // a cor que, revelada no fim (87-motor.js), dá de volta exatamente a do vídeo
 vec3 desrevela(vec3 y) { y = min(y, vec3(.985)); vec3 b = .59 * y - .03, a = 2.51 - 2.43 * y; y = (b + sqrt(b * b + 4. * a * (.14 * y))) / (2. * a) / .72; float l = dot(y, vec3(.3, .55, .15)); return max(vec3(0.), l + (y - l) / 1.05) / uGeral.y; }
 vec3 ponto(vec2 t) { return lin(texture(tFilme, t, -.6).rgb); }
@@ -22,8 +23,10 @@ void main() {
   if (uCorta > 0. && texture(tFilme, vT.xy).a < uCorta) discard;                // nos planos fechados, a silhueta é a da imagem
   vec3 N = normalize(vN), luz = vec3(0.), c = ponto(vT.xy);
   // de frente, é o ponto do vídeo e mais nada; o flanco, que o vídeo só mostra de raspão, repete os pontos de dentro do corpo, dobrados na quina
-  float k = smoothstep(1.15, 1.8, dot(normalize(uOlho.xz - vP.xz), N.xz) / max(vF.x, .06)); vec3 lado = lin(texture(tFilme, vec2(vT.z, vT.y), 2.).rgb); lado = mix(lado, uCabelo * (.55 + 1.6 * dot(lado, vec3(.3, .55, .15))), clamp(vF.y * smoothstep(.15, -.25, vF.x), 0., 1.));
+  float k = uCabeca > .5 ? 0. : smoothstep(1.15, 1.8, dot(normalize(uOlho.xz - vP.xz), N.xz) / max(vF.x, .06)); vec3 lado = lin(texture(tFilme, vec2(vT.z, vT.y), 2.).rgb); lado = mix(lado, uCabelo * (.55 + 1.6 * dot(lado, vec3(.3, .55, .15))), clamp(vF.y * smoothstep(.15, -.25, vF.x), 0., 1.));
   c = mix(c, lado, k) * mix(1., .7 + .3 * smoothstep(-.5, .5, vF.x), k) * mix(1. - uSombreia, 1., uSombreia > 0. ? sombra(vP + uSol.xyz * 1.1, uSol.xyz) : 1.);
+  // a cabeça é uma malha inteira, com a luz do retrato: um claro-escuro leve, do lado do refletor, dá o volume quando ela vira
+  if (uCabeca > .5) c *= .74 + .34 * smoothstep(-.55, .95, dot(N, normalize(uSol.xyz + vec3(0., 0., .5))));
   for (int i = 0; i < ${NLUZ}; i++) { vec3 d = uLuzP[i].xyz - vP; float r = uLuzP[i].w, q = dot(d, d); if (q > r * r || r <= 0.) continue; float l = sqrt(q), u = 1. - q / (r * r); luz += uLuzC[i].rgb * u * u / (q + .6) * clamp(dot(N, d / l) * .7 + .3, 0., 1.); }
   c = c * uTinta.rgb * (1. + min(luz * .22, vec3(1.5)) + uTinta.a); cor = vec4(desrevela(c), 0.);      // alfa 0: o motor não soma brilho nem oclusão
 }`);
@@ -94,7 +97,7 @@ function adiantaFilme() { while (filme.falta.length) { const id = filme.falta.sh
 // ---------- que quadro cada um mostra: a escolha do original (75-quadros.js), nos quadros inteiros do vídeo ----------
 const daVez = (l, i) => l[((Math.floor(i) % l.length) + l.length) % l.length];
 function filmeHeroi() {
-  const h = hero, [, nome, n] = heroSprite().split('.'), k = Number(n);
+  const h = hero, [, nome, n] = heroSprite().split('.'), k = Number(n); if (h.state === 'espanto') return 'hurt.0';
   switch (nome) {
     case 'walk': return daVez(['walk.0', 'walk.1', 'walk.2', 'walk.3'], h.walk / 4.5);
     case 'guard': return daVez(['guard.0', 'guard.0', 'hurt.0'], frame / 20);
@@ -106,6 +109,7 @@ function filmeHeroi() {
     case 'jump': return k ? 'jump.1' : 'jump.0';
     case 'fall': return h.state === 'trap' || h.state === 'abismo' ? 'fall.0' : k ? 'fall.0' : 'jump.1';
     case 'swim': return 'swim.0';
+    case 'idle': return 'walk.3';                              // em pé, sem guarda: a postura de repouso
     default: return nome + '.0';                               // parado, agachado, joelho, golpe levado, chegada ao chão
   }
 }
@@ -131,20 +135,27 @@ function filmeMoca() {
   if (m.estado === 'anda') return daVez(['walk.0', 'walk.1', 'walk.2', 'walk.3'], m.walk / 3.3);
   return daVez(['idle.0', 'idle.1', 'idle.0', 'idle.1', 'pose.0', 'idle.2', 'idle.2', 'idle.3', 'idle.3'], frame / 36);
 }
-// a dança: em que passo entra cada quadro do vídeo
-const DUETO = [0, 7, 17, 26, 35, 43, 47, 52, 62];
-function passoFilme(e, quem, dt, ja) {
-  if (quem === 'duo') {
-    const it = montagem.item, f = it && it.tipo === 'duo' ? montagem.t / DUO_STEP : DUO_FRAMES - 1; let i = DUETO.length - 1; while (i && f < DUETO[i]) i--; e.filme = [`duo.${i}.h`, `duo.${i}.g`]; e.vira = winData.side < 0;
-    const x = e.p[0] + (FILME.q[e.filme[0]].q[0] + FILME.q[e.filme[1]].q[0]) / 2 * PT3 * (e.vira ? -1 : 1); e.meio = ja || e.meio === undefined ? x : mix(e.meio, x, 1 - Math.exp(-dt * 5)); return;      // meio: a câmera acompanha o casal
-  }
-  const id = quem === 'hero' ? 'hero.' + filmeHeroi() : quem === 'vil' ? 'vil.' + filmeVilao() : 'girl.' + filmeMoca(), dir = (quem === 'hero' ? hero : quem === 'vil' ? villain : girl).dir;
+function passoFilme(e, a, dt, ja) {
+  e.desl = a.desl || null; if (a.filme) { e.filme = a.filme; e.vira = false; e.volta = 0; e.dir = undefined; return; }
+  const quem = a.quem, id = a.pose || (quem === 'hero' ? 'hero.' + filmeHeroi() : quem === 'vil' ? 'vil.' + filmeVilao() : 'girl.' + filmeMoca()), dir = a.dir || (quem === 'hero' ? hero : quem === 'vil' ? villain : girl).dir;
   if (e.dir !== undefined && e.dir !== dir && !ja) { e.antes = e.filme; e.viraAntes = e.vira; e.lado = -dir; e.volta = 1; } else e.volta = ja ? 0 : Math.max(0, e.volta - dt / 0.2);
   if (DBG && filme.forca && quem === 'hero') { e.filme = [filme.forca]; e.vira = false; e.volta = 0; return; }      // conferência: um quadro escolhido no lugar do herói
   e.filme = [id]; e.dir = dir; e.vira = FILME.q[id].o !== dir;
 }
-function desenhaCasca(v, tex, L, A, m, passada, tinta, cabelo, sombreia = 0.3, corta = 0) {
-  const sombra = passada === 'sombra', P = sombra ? PFILME_S : PFILME, u = P.usa(); gl.uniformMatrix4fv(u.uM, false, m);
-  if (!sombra) { P.tex('tFilme', tex); gl.uniform4fv(u.uTinta, tinta || [1, 1, 1, cena.clarao * 1.4]); gl.uniform3fv(u.uCabelo, cabelo || [0, 0, 0]); gl.uniform1f(u.uSombreia, sombreia); gl.uniform1f(u.uCorta, corta); gl.uniform1f(u.uTona, filme.tona); } gl.bindVertexArray(v.vao); gl.drawElements(gl.TRIANGLES, v.n, v.tipo, 0);
+// a malha da cabeça de cada um, já no tamanho do corpo: posição × 256, normal e lugar na folha
+function montarCabecas() {
+  filme.cab = {}; for (const [quem, d] of Object.entries(FILME.cab)) {
+    const b = k => Uint8Array.from(atob(d[k]), c => c.charCodeAt(0)).buffer, p = new Int16Array(b('p')), n = new Int8Array(b('n')), u = new Uint16Array(b('u')), c = novaCasca(); c.I = Array.from(new Uint16Array(b('i')));
+    for (let i = 0; i < p.length / 3; i++) { const U = u[i * 2] / 65535; c.P.push(p[i * 3] / 256, p[i * 3 + 1] / 256, p[i * 3 + 2] / 256, U, u[i * 2 + 1] / 65535, U, 0); c.N.push(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]); }
+    filme.cab[quem] = enviaCasca(c);
+  } FILME.cab = null;
 }
-function desenhaFilmado(id, m, passada, tinta) { if (DBG && id === filme.forca) filme.ultima = m; desenhaCasca(malhaFilmada(id), filme.cor, filme.L, filme.A, m, passada, tinta, FILME.q[id].k); }
+const DONO = id => id.startsWith('duo') ? (id.endsWith('g') ? 'girl' : 'hero') : id.split('.')[0];
+const poeCabeca = r => M4.vezes(M4.poe([r[0], r[1], r[2]], 0, 1, 0, r[5]), M4.vezes(M4.poe([0, 0, 0], 0, 1, r[4]), M4.poe([0, 0, 0], r[3])));      // lugar; e o giro do pescoço, a inclinação e a queda para o lado
+function desenhaCasca(v, tex, L, A, m, passada, tinta, cabelo, sombreia = 0.3, corta = 0, cabeca = 0) {
+  const sombra = passada === 'sombra', P = sombra ? PFILME_S : PFILME, u = P.usa(); gl.uniformMatrix4fv(u.uM, false, m);
+  if (!sombra) { P.tex('tFilme', tex); gl.uniform4fv(u.uTinta, tinta || [1, 1, 1, cena.clarao * 1.4]); gl.uniform3fv(u.uCabelo, cabelo || [0, 0, 0]); gl.uniform1f(u.uSombreia, sombreia); gl.uniform1f(u.uCorta, corta); gl.uniform1f(u.uCabeca, cabeca); gl.uniform1f(u.uTona, filme.tona); } gl.bindVertexArray(v.vao); gl.drawElements(gl.TRIANGLES, v.n, v.tipo, 0);
+}
+function desenhaFilmado(id, m, passada, tinta) { if (DBG && id === filme.forca) filme.ultima = m; const Q = FILME.q[id];
+  desenhaCasca(malhaFilmada(id), filme.cor, filme.L, filme.A, m, passada, tinta, Q.k); if (Q.r) { const R = Q.m || (Q.m = poeCabeca(Q.r)); desenhaCasca(filme.cab[DONO(id)], filme.rosto, 0, 0, M4.vezes(m, R), passada, tinta, null, 0.3, 0, 1); }
+}

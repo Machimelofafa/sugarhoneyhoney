@@ -32,6 +32,9 @@ for (const b of document.querySelectorAll('.tbtn')) {
   b.addEventListener('lostpointercapture', off);
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
+// ao alcance da mão dela, o botão do soco vira o do resgate
+const bSoco = document.querySelector('.tbtn[data-k="punch"]'), rotuloSoco = bSoco ? bSoco.innerHTML : '';
+function botaoResgate(on) { if (!bSoco || bSoco.classList.contains('resgate') === on) return; bSoco.classList.toggle('resgate', on); if (on) bSoco.textContent = 'DAR A MÃO'; else bSoco.innerHTML = rotuloSoco; }
 const bCrt = document.getElementById('bCrt'), bSom = document.getElementById('bSom'), bFull = document.getElementById('bFull'), bCred = document.getElementById('bCred');
 function save() { try { localStorage.setItem(CONFIG, JSON.stringify({ crt, muted, creditos: creditosOn })); } catch (e) { /* sem armazenamento */ } }
 function toggleCrt() { crt = !crt; bCrt.setAttribute('aria-pressed', String(crt)); save(); }

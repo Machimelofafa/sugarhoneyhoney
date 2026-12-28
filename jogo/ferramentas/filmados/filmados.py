@@ -14,6 +14,13 @@ from marcas import QUADROS
 from quadros import quadro
 UNID = {'hero': 85, 'vil': 84, 'girl': 77}                      # altura de cada um em pontos do corpo (o palco usa os mesmos)
 LUM = np.array([.3, .55, .15])
+from cabecas import ESCALA
+# A cabeça não sai do quadro: cada ator tem uma só, em volume (rostos/ e cabecas.py), e rostos.json diz onde ela fica e para onde olha em
+# cada quadro. Aqui a do quadro é apagada do pescoço para cima.
+ROSTOS = json.load(open(os.path.join(AQUI, 'rostos.json'))) if os.path.exists(os.path.join(AQUI, 'rostos.json')) else {}
+
+MANGA = {'duo.3.g'}                                               # a manga do braço erguido encosta no cabelo: é roupa, e fica
+NO_BRACO = {'hero.crawl.0', 'duo.4.g', 'duo.5.g'}                # onde o rosto do quadro foi parar também na peça do braço que passa por trás
 
 # ---------- que pano ou pele é cada ponto ----------
 def materiais(C, quem):
@@ -170,6 +177,15 @@ def carrega(idq):                                                # a imagem ampl
     return G, al, (x, y, e), z0 + m[..., 1] * (z1 - z0) / 255
 def reduz(v, W, H, w, h):                                        # média por área, em float
     f = lambda u: np.asarray(Image.fromarray(u.astype(np.float32)).resize((w, h), Image.BOX if W / w > 1.5 else Image.BILINEAR)); return f(v) if v.ndim == 2 else np.stack([f(v[..., c]) for c in range(v.shape[2])], -1)
+def _contorno_cabeca(idq, ancora, h, w):                          # a cabeça nova vista de frente, em pontos do corpo: o rosto com o queixo, e o pescoço
+    x, y, *g = ROSTOS[idq]; quem = QUADROS[idq]['quem']; v = np.load(os.path.join(ALTA, 'cabecas', quem + '.npz')); F = v['f'].astype(int); v = v['v'].astype(float); s = ESCALA[quem] / PASSO
+    ya, pi, ro = [float(t) for t in g]; R = np.array([[np.cos(ro), -np.sin(ro), 0], [np.sin(ro), np.cos(ro), 0], [0, 0, 1]]) @ np.array([[1, 0, 0], [0, np.cos(pi), -np.sin(pi)], [0, np.sin(pi), np.cos(pi)]]) @ np.array([[np.cos(ya), 0, np.sin(ya)], [0, 1, 0], [-np.sin(ya), 0, np.cos(ya)]])
+    p = v @ R.T * s; px = np.stack([ancora[0] + x / PASSO + p[:, 0], ancora[1] - y / PASSO - p[:, 1]], 1); f = 4; saida = []; meio = v[F].mean(1); fundo = v[F][..., 1].min(1); r_ = np.hypot(meio[:, 0], meio[:, 2])
+    pesc = (fundo < -.42) & (meio[:, 2] < .13) & (r_ < .42) if quem != 'girl' else (r_ < .3) & (fundo < -.45); rosto = ~pesc & (fundo > -.66)
+    for t in (rosto, pesc):
+        im = Image.new('L', (w * f, h * f)); d = ImageDraw.Draw(im); [d.polygon([tuple(c) for c in q], fill=255) for q in (px[F[t]] * f)]; saida.append(np.asarray(im.resize((w, h), Image.BOX)) > 100)
+    return saida
+
 def corpo(idq, so=False):
     q0 = QUADROS[idq]; quem = q0['quem']; C0 = quadro(q0['t'])
     if idq.startswith('duo'): C0, M0, O0 = divide(idq, C0)
@@ -256,8 +272,19 @@ def corpo(idq, so=False):
     ys, xs = np.where(M); ref = (J((180, 0))[0] + .5) if idq.startswith('duo') else None; pe = [p[3][0] for p in (q['p1'], q['p2']) if p] + [p[2][0] for p in (q['p1'], q['p2']) if p]
     ax = ref if ref is not None else (J((q0['ax'], 0))[0] if 'ax' in q0 else .5 * q['Q'][0] + .5 * float(np.mean(pe)) if pe else q['Q'][0]) + .5; ay = J((0, q0['ay']))[1] + .5 if 'ay' in q0 else np.percentile(ys, 99.9) + 1
     cr = (G_['cab'] < 1.5) & (Y < q['N'][1] - .012 * a) if q['N'][1] > q['C'][1] + .04 * a else G_['cab'] < 1.15; L = C @ LUM; fio = M & cr & (L < 90) & (L > 8); cab = np.median(C[fio], 0) if fio.sum() > 30 else np.array([50., 25, 18])
+    # a cabeça do quadro sai: do meio do pescoço para cima, sem levar ombro nem roupa
+    u = np.array([q['C'][0] - q['N'][0], q['C'][1] - q['N'][1]]); u = u / (np.hypot(*u) + 1e-6); sobe = (X - .5 - q['N'][0]) * u[0] + (Y - .5 - q['N'][1]) * u[1]; pano = mat['camisa'] & (G_['cab'] > (.4 if idq in MANGA else .95)); alc = {'hero': 1.6, 'vil': 1.42, 'girl': 2.1}[quem]
+    # ela olha de lado ou de costas: o ombro nu fica perto do rosto, e só o que está dentro da cabeça vai embora
+    cabeca = (sobe > .028 * a) & (G_['cab'] < alc) & ~pano; cabeca |= (G_['cab'] < 1.05) & (sobe > 0) & ~pano
+    if quem == 'girl': cabeca |= mat['escuro'] & (G_['cab'] < 2.4) & ~pano
+    cabeca = nd.binary_closing(np.pad(cabeca, 6), iterations=2)[6:-6, 6:-6] & ~pano
+    # e o que sobra do queixo e do rosto dele, onde a cabeça nova passa na frente (a roupa fica)
+    novo, pesc = _contorno_cabeca(idq, (ax, ay), *M.shape); resto = mat['pele'] | mat['escuro']; novo = nd.binary_dilation(novo, iterations=2); cabeca |= novo & resto & ~mat['camisa']
+    if idq == 'hero.jump.1': cabeca |= nd.binary_dilation(novo, iterations=2) & resto & ~mat['camisa']
+    if idq == 'hero.down.0': cabeca |= nd.binary_dilation(novo, iterations=7) & mat['camisa'] & (sobe > .02 * a)
+    zc = float(np.median(((fr['c'] + tr['c']) / 2)[vis['c'] & (G_['cab'] < .8)])) if (vis['c'] & (G_['cab'] < .8)).sum() > 10 else zq
     C = Cv
-    return dict(q=q, ent=ent, C=C, M=M, cob=cob, rot=rot, ns=ns, cabelo=cab, atras=cr, camadas=cam_out, ancora=(ax, ay), esc=PASSO, G=G, al=al)
+    return dict(cabeca=cabeca, novo=novo, zc=zc, q=q, ent=ent, C=C, M=M, cob=cob, rot=rot, ns=ns, cabelo=cab, atras=cr, camadas=cam_out, ancora=(ax, ay), esc=PASSO, G=G, al=al)
 
 def braco_tapado(C, D, tap, t, vis, mat, n, quem, G):             # o que não se vê do braço: manga até o cotovelo (só o herói), pele daí em diante
     if not tap.any(): return D
@@ -273,9 +300,12 @@ def pecas(idq):                                                  # as peças de 
     I, A = res(G, Image.LANCZOS), res(al); firme = nd.binary_erosion(A > .97, iterations=1)
     L = []; Mx = {n: v for n, _, _, _, _, v in c['camadas']}
     for n, m, D, f, b, v in c['camadas']:
+        if n == 'c' or idq in NO_BRACO:
+            m = m & ~c['cabeca' if n == 'c' else 'novo']; r, k = nd.label(m)
+            if k > 1: t = nd.sum(m, r, range(1, k + 1)); m = np.isin(r, [i + 1 for i in range(k) if t[i] > .06 * t.max()])      # sem mechas soltas
         outros = np.zeros_like(M);
         for o, u in Mx.items(): outros |= u if o != n else False
-        perto = nd.binary_dilation(outros, iterations=2) & nd.binary_dilation(m, iterations=1); cov = np.where(perto, nd.gaussian_filter(m.astype(float), 1.3), np.where(nd.binary_dilation(m, iterations=1), c['cob'], 0.)); cov = np.where(m & (cov < .5), .52, cov) if False else cov
+        perto = nd.binary_dilation(outros, iterations=2) & nd.binary_dilation(m, iterations=1); cov = np.where(perto, nd.gaussian_filter(m.astype(float), 1.3), np.where(nd.binary_dilation(m, iterations=1), c['cob'], 0.)); cov = np.where(nd.binary_dilation(c['cabeca'], iterations=2), np.minimum(cov, nd.gaussian_filter(m.astype(float), .9)), cov) if n == 'c' else cov; cov = np.where(m & (cov < .5), .52, cov) if False else cov
         ys, xs = np.where(cov > .02); y0, y1, x0, x1 = max(ys.min() - 1, 0), min(ys.max() + 2, h), max(xs.min() - 1, 0), min(xs.max() + 2, w)
         # beirada sem degraus: perto dela a altura é a média em volta
         beira = np.clip(1.4 - nd.distance_transform_edt(m) / 3, 0, 1) * m; f, b = [z * (1 - beira) + borra(z, m, 1.7) * beira for z in (f, b)]
@@ -291,7 +321,8 @@ def pecas(idq):                                                  # as peças de 
         Y0, X0 = round(y0 * R), round(x0 * R); th, tw = int(np.ceil((y1 - y0) * R)), int(np.ceil((x1 - x0) * R)); t = T[Y0:Y0 + th, X0:X0 + tw]; t = np.pad(t, ((0, th - t.shape[0]), (0, tw - t.shape[1]), (0, 0)), mode='edge')
         s = np.s_[y0:y1, x0:x1]; L.append((n, x0, y0, cov[s], f[s], b[s], (c['atras'] & (n == 'c'))[s], np.clip(np.round(t), 0, 255).astype(np.uint8)))
     q = c['q']; e = PASSO; J = lambda p: [round((p[0] + .5 - c['ancora'][0]) * e, 2), round((c['ancora'][1] - p[1] - .5) * e, 2)]
-    return dict(o=q['olha'], a=[round(float(v), 2) for v in c['ancora']], e=e, q=J(q['Q']), c=J(q['C']), k=[round(float((v / 255) ** 2.2), 4) for v in c['cabelo']]), L
+    x, y, *g = ROSTOS[idq]; e_ = c['zc'] * e
+    return dict(r=[round(x, 2), round(y, 2), round(e_, 2)] + [round(v, 3) for v in g], o=q['olha'], a=[round(float(v), 2) for v in c['ancora']], e=e, q=J(q['Q']), c=J(q['C']), k=[round(float((v / 255) ** 2.2), 4) for v in c['cabelo']]), L
 def arruma(tam, W):                                              # prateleiras: do mais alto ao mais baixo
     x = y = alt = 0; pos = {}
     for i in sorted(range(len(tam)), key=lambda i: -tam[i][0]):

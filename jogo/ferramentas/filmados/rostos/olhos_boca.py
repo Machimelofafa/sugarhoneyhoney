@@ -1,0 +1,17 @@
+# a mesma foto com a boca entreaberta e bem aberta: o queixo desce por deslocamento, o vão é pintado e a rede dá o acabamento, só na boca.
+#   olhos_boca.py foto.png saida marcas.json       marcas: olhos, nariz, cantos da boca, entre (linha dos lábios), meia (meia largura do vão)
+import planos_rosto as B; from planos_rosto import *; from scipy import ndimage as nd
+def abre(im,m,d,aperta=0.):                                               # d: quanto o lábio de baixo desce
+    a=np.asarray(im).astype(np.float32); H,W=a.shape[:2]; Y,X=np.mgrid[:H,:W].astype(np.float32); cx,cy=m['entre']; w=m['meia']; b=np.exp(-((X-cx)/(w*1.5))**2-((Y-cy)/(w*1.1))**2); a=cv2.remap(a,cx+(X-cx)*(1+aperta*b),Y,cv2.INTER_CUBIC); w=w*(1-.62*aperta)*.82;  u=np.clip(1-((X-cx)/(w*1.02))**2,0,1)**.5; lat=np.exp(-((X-cx)/(w*1.9))**4); desce=np.where(Y>cy,d*np.maximum(u,.42*lat*np.clip((Y-cy)/(w*.8),0,1)),0)
+    # Y de destino → origem: abaixo do vão, tudo desce; volta ao lugar aos poucos até embaixo do queixo
+    alcance=w*2.6; f=np.clip(1-(Y-cy-desce)/alcance,0,1); f=f*f*(3-2*f); sy=np.where(Y>cy+desce,Y-desce*f,Y); up=.16*d*u*np.exp(-np.clip(cy-Y,0,None)/(w*.35)); sy=np.where(Y<=cy,Y+up,sy); o=cv2.remap(a,X,sy.astype(np.float32),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT_101)
+    v=((Y>cy-up)&(Y<cy+desce)&(np.abs(X-cx)<w)).astype(np.float32); v=cv2.GaussianBlur(v,(0,0),2.2); t=np.clip((Y-cy)/max(d,1),0,1)[...,None]; esc=np.array([34,10,12],np.float32)*(1-t)+np.array([84,24,28],np.float32)*t; dente=((Y-cy)<d*.13*np.sqrt(np.clip(1-((X-cx)/(w*.72))**2,0,1)))&(np.abs(X-cx)<w*.7); esc=np.where(dente[...,None],np.array([176,164,156],np.float32)*(1-.55*((X-cx)/(w*.62))**2)[...,None],esc); return Image.fromarray(np.clip(o*(1-v[...,None])+esc*v[...,None],0,255).astype(np.uint8))
+if __name__=='__main__':
+    foto,out,marc=sys.argv[1:4]; im=Image.open(foto).convert('RGB'); m=json.load(open(marc)); W,H=im.size; V=[('meia',m['meia']*.24,.12,'lips parted, mouth half open'),('aberta',m['meia']*.72,.5,'mouth wide open, singing, round open lips, dark mouth interior, upper teeth')]
+    for n,d,ap,_ in V: abre(im,m,d,ap).save(f'{out}.{n}.bruta.png')
+    if len(sys.argv)>4: sys.exit()
+    e=rosto(Image.open(f'{S}/ret/girl.3.png'))['e']; g=Motor(uni=False,idn=True); g.p=ImgId(**g.p.components); g.p.set_progress_bar_config(disable=True); L=[(n,d,g.emb('extreme close-up photo of the face of a white woman, 30 years old, dark brown straight bangs, red lipstick, '+t+', soft frontal light, sharp focus, natural skin texture',NEG)) for n,d,_,t in V]; import gc,ctypes; g.p.text_encoder=g.p.text_encoder_2=None; gc.collect(); ctypes.CDLL('libc.so.6').malloc_trim(0)
+    for n,d,(p_,n_,pp,np_) in L:
+        rec=Image.open(f'{out}.{n}.bruta.png'); kp=np.array(m['k'],float); kp[3:,1]+=d*.35; kp[3:,0]+=(m['entre'][0]-kp[3:,0])*.12*(d/m['meia']); g.p.set_ip_adapter_scale(.6); tk=g.tokens(e,1.); f0=g.idn.__class__.forward
+        def fwd(self,*x,**kk): kk['encoder_hidden_states']=tk; return f0(self,*x,**kk)
+        g.idn.forward=fwd.__get__(g.idn); r=g.p(prompt_embeds=p_,negative_prompt_embeds=n_,pooled_prompt_embeds=pp,negative_pooled_prompt_embeds=np_,image=rec,control_image=pontos(kp,W,H),width=W,height=H,strength=float(os.environ.get('FORCA','.5')),num_inference_steps=10,guidance_scale=1.,controlnet_conditioning_scale=.4,ip_adapter_image_embeds=g.face(e,1.),generator=torch.Generator().manual_seed(4)).images[0]; r.save(f'{out}.{n}.rede.png'); print(n,'feita',flush=True)

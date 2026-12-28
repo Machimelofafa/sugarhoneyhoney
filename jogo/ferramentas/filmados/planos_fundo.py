@@ -11,8 +11,17 @@ def corpo_de(n,i):                                              # que corpo do j
             if i<a: return k,v,s
     if 207<=i<=216: return 'hero.climb.0',0,.36
     if 217<=i<=231: return 'hero.swim.0',0,.42
+def relevo_olhos():                                             # o plano dos olhos é uma janela que desce por uma foto só: o relevo é o do rosto dessa foto, visto pela mesma janela
+    import os; f=cl.AQUI+'/alta/planos/olhos.json'
+    if not os.path.exists(f): return {}
+    j=json.load(open(f)); a,b,nariz,c,d=np.array(j['pontos'],float); u=b[0]-a[0]; meio=(a[0]+b[0])/2; jan=j['janela']; jh=jan*28/48; g=lambda X,Y,x,y,sx,sy:np.exp(-((X-x)/(sx*u))**2-((Y-y)/(sy*u))**2); saida={}
+    for i,(_,x0,y0) in j['quadros'].items():
+        X,Y=np.meshgrid(x0+(np.arange(52)-2+.5)*jan/48,y0+(np.arange(28)+.5)*jh/28); bo=(c+d)/2
+        z=128-62*np.clip(np.abs(X-meio)/(u*.98),0,1.3)**2.2+16*g(X,Y,meio,a[1]-.26*u,.7,.1)+30*np.exp(-((X-meio)/(.12*u))**2)*np.clip((Y-a[1]+.2*u)/(nariz[1]-a[1]+.2*u),0,1)**1.4*(Y<nariz[1]+.02*u)+44*g(X,Y,nariz[0],nariz[1],.17,.16)-15*g(X,Y,a[0],a[1],.27,.13)-15*g(X,Y,b[0],b[1],.27,.13)+20*g(X,Y,bo[0],bo[1],.3,.16)+14*g(X,Y,bo[0],bo[1]+.5*u,.26,.17)
+        saida[int(i)]=np.clip(np.round(z),60,235).astype(np.uint8)
+    return saida
 def principal(saida):
-    B={**corpos('beira'),**corpos('agua')}; img=IMG.copy(); zz=np.zeros(Z.shape+(3,),np.uint8); zz[...,0]=Z; fig={}
+    B={**corpos('beira'),**corpos('agua')}; img=IMG.copy(); zz=np.zeros(Z.shape+(3,),np.uint8); zz[...,0]=Z; fig={}; RO=relevo_olhos()
     for n,p in CL.items():
         u=sorted(set(p['q'])); h,w=p['ny'],p['nx']
         if n not in ('agua','beira'):
@@ -26,7 +35,7 @@ def principal(saida):
                     img[y:y+h,x:x+w]=C; zz[y:y+h,x:x+w,0]=np.where(g,0,zz[y:y+h,x:x+w,0]); fig[i]=['duo.8',0,66.4,22.6,.34]; continue
                 m=pessoa(n,i); x,y=POS[i]; s=np.s_[y:y+h,x:x+w]; z=zz[s][...,0].copy()
                 if m.any(): bom=m&(z>=60); _,(iy,ix)=nd.distance_transform_edt(~bom,return_indices=True) if bom.any() else (0,(np.mgrid[:h,:w])); z=np.where(m&(z<60),z[iy,ix],z); z=np.where(m&(z<60),(90+60*np.tanh(nd.distance_transform_edt(np.pad(m,((0,9),(9,9)),mode='edge'))[:h,9:-9]/6)).astype(np.uint8),z)      # onde o relevo não tinha ninguém
-                zz[s][...,0]=z; ff=cl.na_frente(n,i)
+                z=RO.get(i,z) if n=='olhos' else z; zz[s][...,0]=z; ff=cl.na_frente(n,i)
                 if n=='casal' and i>519 and m.any(): z5=np.maximum(q(n,519)[1],60); z=np.where(cl.pessoa(n,519)&~ff,z5,z); zz[s][...,0]=z      # o relevo dos dois é o mesmo até o coração cobrir tudo
                 zz[s][...,1]=np.where(ff,30,(m|(cl.pessoa(n,519) if n=='casal' and i>519 else m))*255+(cl.sobra_de(n,i)&~m)*80*(not(n=='casal' and i>519))) if m.any() else 0
             continue

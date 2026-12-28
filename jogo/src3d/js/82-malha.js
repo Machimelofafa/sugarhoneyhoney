@@ -109,6 +109,7 @@ void main() { vec4 p = uM * vec4(aP, 1.); vP = p.xyz; vN = mat3(uM) * (aN.xyz / 
   PMALHA = programa(vs, GL_LUZ + `
 in vec3 vP; in vec3 vN; in vec4 vC; in vec2 vU; flat in int vM; out vec4 cor; uniform vec4 uTinta; uniform float uBrilho;
 void main() {
+  if (uTinta.a < .99 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > uTinta.a) discard;      // ralo: deixa ver através
   vec3 N = normalize(vN), a = lin(vC.rgb) * uTinta.rgb, V = normalize(uOlho.xyz - vP); if (!gl_FrontFacing) N = -N; vec4 r = ruido(plano(vP, N) * .31), g = ruido(plano(vP, N) * 1.7); vec3 c; float met = 0., rug = .8, pano = 0., passa = 0.;
   if (vM == ${MAT.luz}) { c = a * vC.a * 12. * uBrilho; cor = vec4(nevoa(c, vP), 1.); return; }
   if (vM == ${MAT.piso}) { a *= .72 + .5 * r.r + .16 * (g.b - .5); rug = mix(.38, .85, smoothstep(.3, .62, r.r * .7 + g.r * .3)); N = relevoN(vP, N, .9, .22, 0); N = relevoN(vP, N, 3.1, .1, 2); }
@@ -120,7 +121,7 @@ void main() {
   else if (vM == ${MAT.terra}) { a *= .5 + .9 * r.r; rug = .95; N = relevoN(vP, N, .7, 1., 1); }
   else if (vM == ${MAT.nuvem}) { passa = .6; rug = .95; a *= .9 + .2 * r.r; }
   c = ilumina(vP, N, a, rug, met, pano, passa); if (vM == ${MAT.nuvem}) c += a * .22; if (vM == ${MAT.laca}) c += a * (1. - vC.a) * 4. * uBrilho;
-  cor = vec4(nevoa(c, vP) * uTinta.a, 1.);
+  cor = vec4(nevoa(c, vP), 1.);
 }`);
   PMALHA_S = programa(`layout(location=0) in vec3 aP; uniform mat4 uM; void main() { gl_Position = uSomb * uM * vec4(aP, 1.); }`, `void main() {}`);
 }

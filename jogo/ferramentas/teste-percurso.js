@@ -1,12 +1,13 @@
 // Percurso automático da fase, para conferir que dá para ganhar: cola no console (ou no javascript_tool) da página
 // aberta com ?dbg=1. Devolve o registro de cada trecho; a última linha diz o estado final ('win' = deu a mão a ela).
 // Percurso: píer → fogo → escada → esteira → vilão → jacaré → rolante → alçapão → grade (agachado) → raio → vão → resgate.
-// As montagens (planos fechados) são puladas assim que aparecem.
+// As montagens (planos fechados) são puladas assim que aparecem, a não ser com window.__semPular = true.
 (async () => {
   const j = window.__jogo; j.congelar(true); j.startGame(); j.pulaMontagem(); j.setCaption(null);
   const h = j.hero(), v = j.villain(), c = j.croc(); const log = [];
   const L = (...a) => log.push(a.map(x => typeof x === 'number' ? +x.toFixed(1) : x).join(' '));
-  const step = (n = 1) => { for (let i = 0; i < n; i++) { j.fastForward(1); if (j.montagem.item) j.pulaMontagem(); } };
+  const pula = !window.__semPular;                               // window.__semPular = true antes de colar: as montagens tocam inteiras
+  const step = (n = 1) => { for (let i = 0; i < n; i++) { j.fastForward(1, true); while (j.montagem.item) if (pula) j.pulaMontagem(); else j.fastForward(1, true); } };
   const ate = (cond, max, antes) => { let n = 0; while (!cond() && n++ < max && j.state === 'play') { if (antes) antes(); step(); } return n; };
   const solta = () => { for (const k of ['left', 'right', 'up', 'down']) j.keys[k] = false; };
   const gid = () => h.ground && h.ground.id;
@@ -42,5 +43,5 @@
   n = ate(() => j.vao.aberto, 400); n += ate(() => h.x <= j.girl().x + 32, 300); j.keys.left = false;
   j.pressed.punch = true; step(); L('resgate', n, 'hp', h.hp, h.x, j.state);
   L('fim', 'estado', j.state, 'hp', h.hp, 'quadros', j.frame());
-  j.congelar(false); return log;
+  j.render(); j.congelar(false); return log;
 })()

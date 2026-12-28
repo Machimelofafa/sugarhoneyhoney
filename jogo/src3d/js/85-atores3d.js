@@ -71,9 +71,14 @@ function desenhaVox(v, m, tam, passada, mat, tinta, n) {
 }
 
 // ---------- onde cada piso fica no palco: linha de quem anda nele (profundidade e altura) ----------
+// quem sobe uma escada pisa no degrau: o pé fica parado nele e só no fim da passada vai para o seguinte. t: 0 a 1 ao longo dela, n degraus
+const noDegrau = (t, n) => { const r = clamp(t, 0, 1) * n + 0.8, i = Math.floor(r); return Math.min(1, (i + suave(r - i, 0.68, 1)) / n); };
+// altura do dorso do jacaré deitado, debaixo dos dois pés (o focinho, a testa e a crista do lombo têm alturas diferentes)
+const DORSO = [[0.16, 0.3], [0.38, 0.44], [0.55, 0.39], [1, 0.37], [1.4, 0.44], [1.75, 0.53], [2.05, 0.6], [2.5, 0.5], [3, 0.26], [3.46, 0.1]];
+const dorsoEm = x => { const e = escZ(-4.1), l = (colX(x, -4.1) - colX(PC['jacare.deitado'].x, -4.1)) / e, h = d => perfil(DORSO, clamp(l + d, 0.16, 3.46)); return RIO_ALTO + 0.01 + (h(-0.17) + h(0.17) + Math.max(h(-0.17), h(0.17))) / 3 * e; };
 const LINHA3 = {
-  pier: () => [-1.05, PIER], fosso: () => [-1.05, FOSSO3], escadaE: x => { const t = clamp((x - 22) / 36, 0, 1); return [mix(ZPATAMAR, -1.1, t), mix(PATAMAR, FOSSO3 + 0.3, t)]; }, patamar: () => [ZPATAMAR, PATAMAR],
-  vfloor: () => [ZMEIO, MEIO], crocLedge: () => [-4.1, 2.68], ledgeR: () => [-5.16, MEIO], rolante: x => { const t = clamp((x - 127) / 38, 0, 1); return [mix(ZTETO, -6.6, t), mix(TETO, MEIO, t)]; }, roof: () => [ZTETO, TETO],
+  pier: () => [-1.05, PIER], fosso: () => [-1.05, FOSSO3], escadaE: x => { const t = clamp((x - 22) / 36, 0, 1); return [mix(ZPATAMAR, -1.1, t), mix(FOSSO3, PATAMAR, noDegrau(1 - t, 9))]; }, patamar: () => [ZPATAMAR, PATAMAR],
+  vfloor: () => [ZMEIO, MEIO], crocLedge: x => [-4.1, dorsoEm(x)], ledgeR: () => [-5.16, MEIO], rolante: x => { const t = clamp((x - 127) / 38, 0, 1); return [mix(ZTETO, -6.6, t), mix(MEIO, TETO, noDegrau(1 - t, 14))]; }, roof: () => [ZTETO, TETO],
 };
 const piso3 = {}; for (const p of PLATS) piso3[p.id] = p;
 const ator3 = {};                                   // estado de cada ator no palco: { piso, p, desvio, filme: quadros à mostra, vira: espelhado?, volta: quanto falta do giro (1 a 0) }
@@ -85,13 +90,14 @@ function pisoDe(quem) {
   if (hero.lifting) return 'esteira'; if (hero.ground) return hero.ground.id; return null;
 }
 function passoAtores(dt, ja) {
-  const lista = atoresEmCena(); if (state !== 'win' && !lista.some(a => a.quem === 'hero')) lista.push({ quem: 'hero', x: hero.x, y: hero.y });
+  const lista = elencoAgora().slice(); if (!elenco3 && !lista.some(a => a.quem === 'hero')) lista.push({ quem: 'hero', x: hero.x, y: hero.y });
   for (const a of lista) {
-    const e = ator3[a.quem] || (ator3[a.quem] = { piso: a.quem === 'hero' ? 'pier' : pisoDe(a.quem), p: [0, 0, 0], desvio: [0, 0, 0], volta: 0, lado: 1, novo: true }), piso = pisoDe(a.quem) || (e.novo || ja) && pisoSob(a.x, a.y) || e.piso;
-    const onde = id => id === 'esteira' ? (() => { const t = clamp((LIFT.bottom - a.y) / (LIFT.bottom - LIFT.top), 0, 1), z = mix(ZPATAMAR, ZMEIO, t); return [colX(a.x, z), mix(PATAMAR, MEIO, t), z]; })() : lugarNoPalco(id, a.x, a.quem === 'hero' ? a.y : surfY(piso3[id], clamp(a.x, piso3[id].x0, piso3[id].x1)));
-    const novo = onde(piso), corta = ja || e.novo || (a.quem === 'hero' && hero.hidden); if (piso !== e.piso && !corta) e.desvio = V.soma(e.desvio, V.tira(onde(e.piso), novo)); if (corta) e.desvio = [0, 0, 0];
+    const e = ator3[a.quem] || (ator3[a.quem] = { piso: a.quem === 'hero' ? 'pier' : pisoDe(a.quem), p: [0, 0, 0], desvio: [0, 0, 0], volta: 0, lado: 1, novo: true }), piso = a.piso || elenco3 && a.quem === 'hero' && pisoSob(a.x, a.y - 1) || pisoDe(a.quem) || (e.novo || ja) && pisoSob(a.x, a.y) || e.piso;
+    const cai = !elenco3 && a.quem === 'hero' && hero.state === 'trap';      // pelo alçapão ele desce no meio do buraco, sem raspar na borda
+    const onde = id => id === 'esteira' ? (() => { const t = clamp((LIFT.bottom - a.y) / (LIFT.bottom - LIFT.top), 0, 1), z = mix(ZPATAMAR, ZMEIO, t); return [colX(a.x, z), mix(PATAMAR, MEIO, t), z]; })() : lugarNoPalco(id, cai ? clamp(a.x, ALC.x0 + 5.5, ALC.x1 - 5.5) : a.x, a.quem === 'hero' ? a.y : surfY(piso3[id], clamp(a.x, piso3[id].x0, piso3[id].x1)));
+    const novo = a.p || onde(piso), corta = ja || e.novo || (a.quem === 'hero' && hero.hidden); if (cai && !e.cai && !corta) e.desvio = V.soma(e.desvio, V.tira(lugarNoPalco(piso, a.x, a.y), novo)); e.cai = cai; if (piso !== e.piso && !corta) e.desvio = V.soma(e.desvio, V.tira(onde(e.piso), novo)); if (corta) e.desvio = [0, 0, 0];
     e.piso = piso; e.novo = false; e.desvio = V.vezes(e.desvio, Math.exp(-dt * 9)); e.p = V.soma(novo, e.desvio);
-    passoFilme(e, a.quem, dt, corta);
+    passoFilme(e, a, dt, corta);
   }
   // a plataforma da esquerda acompanha quem sobe nela
   const h = hero, alto = h.lifting ? ator3.hero.p[1] : h.y < 145 && h.x < 24 && h.y > 110 ? MEIO : PATAMAR; plat3.y = h.lifting || ja ? alto : plat3.y + clamp(alto - plat3.y, -dt * 1.6, dt * 1.6);
@@ -100,11 +106,12 @@ function passoAtores(dt, ja) {
 function foraDaVista(m, c, r) { for (const [k, s] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const p = [0, 1, 2, 3].map(i => m[i * 4 + 3] + s * m[i * 4 + k]); if (p[0] * c[0] + p[1] * c[1] + p[2] * c[2] + p[3] < -r * Math.hypot(p[0], p[1], p[2])) return true; } return false; }
 // O ator fica de frente para o lugar da câmera, como no vídeo; quem arrasta a câmera dá a volta nele. Na vista geral e no final, em
 // que é a câmera que passeia, ele acompanha só metade. Quando muda de lado, gira o corpo: até 90° no quadro antigo, daí em diante no novo.
+const giroDoAtor = e => Math.atan2(CAM.casa[0] - e.p[0], CAM.casa[2] - e.p[2]) * (CAM.solta ? 0.5 : 1);
 function desenhaAtores3d(passada) {
-  for (const a of atoresEmCena()) {
-    const e = ator3[a.quem]; if (!e || !e.filme) continue; const u = e.volta, meia = u > 0.5, vira = meia ? e.viraAntes : e.vira, arde = a.quem === 'hero' && hero.state === 'burn';
-    const giro = Math.atan2(CAM.casa[0] - e.p[0], CAM.casa[2] - e.p[2]) * (CAM.solta ? 0.5 : 1) + e.lado * Math.PI * (meia ? u - 1 : u), m = M4.poe(e.p, giro, [vira ? -PT3 : PT3, PT3, PT3]);
-    for (const id of meia ? e.antes : e.filme) if (!foraDaVista(passada === 'sombra' ? cena.somb : cena.vp, M4.aplica(m, [...FILME.q[id].q, 0]), 70 * PT3)) desenhaFilmado(id, m, passada, arde ? [1.3, 0.62, 0.34, 0.5] : null);
+  for (const a of elencoAgora()) {
+    const e = ator3[a.quem]; if (!e || !e.filme) continue; const u = e.volta, meia = u > 0.5, vira = meia ? e.viraAntes : e.vira, arde = !elenco3 && a.quem === 'hero' && hero.state === 'burn';
+    const giro = giroDoAtor(e) + e.lado * Math.PI * (meia ? u - 1 : u), m0 = M4.poe(e.p, giro, [vira ? -PT3 : PT3, PT3, PT3]);
+    for (const id of meia ? e.antes : e.filme) { const d = e.desl && e.desl[id], m = d ? M4.vezes(m0, M4.poe([d[0], d[1], 0])) : m0; if (!foraDaVista(passada === 'sombra' ? cena.somb : cena.vp, M4.aplica(m, [...FILME.q[id].q, 0]), 70 * PT3)) desenhaFilmado(id, m, passada, arde ? [1.3, 0.62, 0.34, 0.5] : null); }
   }
 }
 
@@ -142,7 +149,7 @@ function montarJacare() {
   });
 }
 function desenhaJacare(passada, t) {
-  if (!croc3.corpo) return; const p = PC['jacare.deitado'], z = -4.1, e = escZ(z), s = CB * e; if (passada === 'sombra') croc3.a = mix(croc3.a, CROC_ABRE[crocFrame()], 1 - Math.exp(-(cena.dt || 0.016) * 16));
+  if (!croc3.corpo) return; const p = PC['jacare.deitado'], z = -4.1, e = escZ(z), s = CB * e; if (passada === 'sombra') croc3.a = mix(croc3.a, CROC_ABRE[crocFrame()], 1 - Math.exp(-(cena.dt || 0.016) * 70));      // a boca que se vê é a que morde: chega à abertura do passo em dois ou três quadros
   const rz = 0.012 * Math.sin(t * 1.7), b = M4.poe([colX(p.x, z) + CROC_EIXO[0] * e, RIO_ALTO - 0.02 + 0.03 * Math.sin(t * 2.1) + CROC_EIXO[1] * e, z], 0.1, 1, 0, rz), mat = { rug: 0.4, passa: 0.05, bloco: 0.26, cor: 1 };
   desenhaVox(croc3.corpo, b, [s, s, s], passada, mat); desenhaVox(croc3.queixo, M4.vezes ? M4.vezes(b, M4.poe([0, 0, 0], 0, 1, 0, -croc3.a)) : b, [s, s, s], passada, mat);
 }
@@ -155,12 +162,14 @@ function voxCoracao(nx, ny, grosso, cor) {
   return { nx, ny, nz, cheio, cor };
 }
 function montarCoracoes() { const c = voxCoracao(15, 14, 3); coracao3 = cascaVox(c.nx, c.ny, c.nz, c.cheio, (k, x, y, z) => z < 2 ? [120, 0, 8] : [176, 6, 16], 7, 7, 3); coracao3.nx = 15; }
-const pulsa = {};                                             // coração que acabou de entrar chega crescendo
+const pulsa = {};                                             // coração que acabou de entrar chega crescendo (o passo é um por quadro da tela, e não um por passada)
+function coracoesAcesos() { const painel = montagem.item && montagem.item.tipo === 'paineis'; return [painel ? coracoesPainel() : state === 'intro' ? 4 : hero.hp, state === 'intro' && !painel ? 4 : painel ? 0 : villain.hp]; }
+function passoCoracoes(dt, novo) { const n = coracoesAcesos(); for (let id = 0; id < 8; id++) { const on = id % 4 < n[id >> 2]; pulsa[id] = !on ? 0 : novo || pulsa[id] === undefined ? 1 : Math.min(1, pulsa[id] + dt * 3.2); } }
 function desenhaCoracoes(passada, t) {
-  const painel = montagem.item && montagem.item.tipo === 'paineis', n = [painel ? coracoesPainel() : state === 'intro' ? 4 : hero.hp, state === 'intro' && !painel ? 4 : painel ? 0 : villain.hp];
+  const n = coracoesAcesos();
   palco.caixas.forEach((c, s) => { for (let i = 0; i < 4; i++) {
-    const id = s * 4 + i, on = i < n[s]; pulsa[id] = clamp((pulsa[id] === undefined ? (on ? 1 : 0) : pulsa[id]) + (on ? cena.dt * 3.2 : -1), 0, 1); if (!on) continue; const k = pulsa[id], e = k < 1 ? 1 + 1.4 * Math.sin(k * Math.PI) * (1 - k) - (1 - k) : 1 + 0.025 * Math.sin(t * 3 + i), q = c.h * 0.86 / 14 * e;
-    desenhaVox(coracao3, M4.poe([c.x0 + c.c * (i + 0.5), c.y, c.z + 0.04 + (1 - k) * 1.2], Math.sin(t * 0.9 + i * 0.7) * 0.22), [q * c.c / c.h * 1.02, q, q], passada, { rug: 0.22, passa: 0.1, bloco: 0.4, cor: 1 }, [1, 1, 1, 0.05]);
+    const id = s * 4 + i, on = i < n[s]; if (!on) continue; const k = pulsa[id] === undefined ? 1 : pulsa[id], e = k < 1 ? 1 + 0.45 * Math.sin(k * Math.PI) * (1 - k) - (1 - k) : 1 + 0.025 * Math.sin(t * 3 + i), q = c.h * 0.86 / 14 * e;
+    desenhaVox(coracao3, M4.poe([c.x0 + c.c * (i + 0.5), c.y, c.z + 0.04 + (1 - k) * 1.2], Math.sin(t * 0.9 + i * 0.7) * 0.22), [q * c.c / c.h * 1.02, q, q], passada, { rug: 0.22, passa: 0.1, bloco: 0.4, cor: 1 }, [1, 1, 1, 0.22]);
   } });
 }
 // pedaços do coração perdido, caindo da caixa
@@ -181,7 +190,7 @@ function montarNuvens() {
     const l = txt.split('/'), nx = l[0].length, ny = l.length, m = new Uint8Array(nx * ny); l.forEach((s, y) => { for (let x = 0; x < nx; x++) m[y * nx + x] = s[x] === '#' ? 1 : 0; });
     // célula mais larga que alta: estica a silhueta para calcular a barriga
     const e = balao(nx, ny, m, 5), nz = 13, cheio = new Uint8Array(nx * ny * nz); for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) if (m[y * nx + x]) { const h = Math.max(1, Math.round(e[y * nx + x] * 1.1 + rnd() * 0.8)); for (let k = Math.max(0, 6 - h); k <= Math.min(12, 6 + h); k++) cheio[k * nx * ny + y * nx + x] = 1; }
-    const s = escZ(z); nuvens3.push({ v: cascaVox(nx, ny, nz, cheio, (k, x, y) => { const t = 1 - y / ny; return [80 + 26 * t, 66 + 22 * t, 141 + 34 * t]; }, 0, 0, 6), p: [xDe(cx * OVX, z), yDe(cy * OVY, z), z], tam: [OVX / 100 * s, OVY / 100 * s, OVX / 100 * s * 0.75], f: rnd() * 6 });
+    const s = escZ(z); nuvens3.push({ v: cascaVox(nx, ny, nz, cheio, (k, x, y) => { const t = 1 - y / ny; const beira = !(y > 0 && m[(y - 1) * nx + x] && y < ny - 1 && m[(y + 1) * nx + x] && x > 0 && m[y * nx + x - 1] && x < nx - 1 && m[y * nx + x + 1]); return beira ? [14, 10, 34, 255] : [80 + 26 * t, 66 + 22 * t, 141 + 34 * t]; }, 0, 0, 6), p: [xDe(cx * OVX, z), yDe(cy * OVY, z), z], tam: [OVX / 100 * s, OVY / 100 * s, OVX / 100 * s * 0.75], f: rnd() * 6 });
   }
   // as mesmas nuvens, mais longe e para os lados, para quando a câmera gira
   for (const [i, x, y, z, e] of [[2, -34, 9, -30, 1.8], [0, 22, 11, -31, 2], [1, -8, 13.5, -34, 1.7], [2, 12, 5, -36, 2.3], [3, -20, 4.5, -28, 1.8], [0, -27, 1.5, -24, 1.1], [1, 17, 2.4, -26, 1.4]]) { const n = nuvens3[i]; nuvens3.push({ v: n.v, p: [x, y, z], tam: V.vezes(n.tam, e), f: rnd() * 6 }); }
@@ -191,10 +200,13 @@ function desenhaNuvens(t) { for (const n of nuvens3) desenhaVox(n.v, M4.poe([n.p
 // ---------- estouro do golpe: a estrela amarela sobre a explosão vermelha, em blocos ----------
 let estouro3 = null;
 function montarEstouro() {
-  const { w, h } = EXTRA.impacto, ix = unb64(EXTRA.impacto.px), m = new Uint8Array(w * h), am = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (ix[i] !== 255) { m[i] = 1; const c = PALRGB[ix[i]]; if (c[1] > 110) am[i] = 1; }
+  // do recorte da abertura ficam a estrela e uma beirada vermelha de dois pontos em volta dela: a placa do fundo, que é do close, sai
+  const { w, h } = EXTRA.impacto, ix = unb64(EXTRA.impacto.px), am = new Uint8Array(w * h), m = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) if (ix[i] !== 255 && PALRGB[ix[i]][1] > 110) am[i] = 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let b = -2; b <= 2 && !m[y * w + x]; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) + Math.abs(b) < 4 && am[(y + b) * w + x + a] && x + a >= 0 && x + a < w && y + b >= 0 && y + b < h) { m[y * w + x] = 1; break; }
   const e = balao(w, h, m, 3), nz = 9, cheio = new Uint8Array(w * h * nz); for (let i = 0; i < w * h; i++) if (m[i]) { const k = am[i] ? 4 : Math.max(1, Math.round(e[i] * 0.7)); for (let q = 4 - k; q <= 4 + k; q++) cheio[q * w * h + i] = 1; }
-  estouro3 = cascaVox(w, h, nz, cheio, (k, x, y) => { const c = PALRGB[ix[y * w + x]]; return [c[0], c[1], c[2], am[y * w + x] ? 90 : 170]; }, w >> 1, h >> 1, 4);
+  let sx = 0, sy = 0, n = 0; for (let i = 0; i < w * h; i++) if (am[i]) { sx += i % w; sy += i / w | 0; n++; }
+  estouro3 = cascaVox(w, h, nz, cheio, (k, x, y) => { const c = am[y * w + x] ? PALRGB[ix[y * w + x]] : [150, 6, 14]; return [c[0], c[1], c[2], am[y * w + x] ? 175 : 235]; }, Math.round(sx / n), Math.round(sy / n), 4);
 }
 function desenhaEstouros() {
-  for (const e of estouros) { const k = Math.min(1, e.t / 5), s = (0.32 + 0.36 * k) * (e.t > 9 ? Math.max(0, 1 - (e.t - 9) / 6) : 1), q = lugarNoPalco('vfloor', e.x, e.y); if (s > 0) desenhaVox(estouro3, M4.poe([q[0], q[1], q[2] + 0.75], cena.giro, s, 0, (e.x * 7 % 1) * 0.5), [OVX / 100, OVY / 100, 0.06], 'cor', { rug: 0.9, bloco: 0.6 }, [1, 1, 1, 0.3]); }
+  for (const e of estouros) { const k = Math.min(1, e.t / 5), s = (0.34 + 0.22 * k) * (e.t > 7 ? Math.max(0, 1 - (e.t - 7) / 6) : 1), q = lugarNoPalco('vfloor', e.x, e.y); if (s > 0) desenhaVox(estouro3, M4.poe([q[0], q[1], q[2] + 0.75], cena.giro, s, 0, (e.x * 7 % 1) * 0.5), [OVX / 100, OVY / 100, 0.06], 'cor', { rug: 0.9, bloco: 0.6 }, [1, 1, 1, 0.3]); }
 }

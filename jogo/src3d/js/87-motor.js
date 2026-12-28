@@ -7,6 +7,7 @@ let amostras = 4, reduz = 1, finura = 2;                      // finura: 2 = tud
 
 // luz do palco: um refletor morno no alto à esquerda, o céu índigo por cima, contraluz azul por trás
 const LUZ_PALCO = { sol: [-0.5, 0.8, 0.62], solCor: [2.7, 2.42, 2.08], ceu: [0.17, 0.17, 0.3], chao: [0.075, 0.06, 0.1], contra: [0.45, 0.42, -0.79], contraCor: [0.42, 0.47, 0.95], nevoa: [0.0225, 0.0185, 0.118], perto: 17, exposicao: 1.0 };
+const LUZ_LETREIRO = { sol: [-0.42, -0.3, 0.86], solCor: [1.5, 1.48, 1.5], ceu: [0.2, 0.2, 0.2], chao: [0.24, 0.24, 0.24], contra: [0.7, -0.5, 0.1], contraCor: [0.12, 0.12, 0.12], nevoa: [0, 0, 0], perto: 900, exposicao: 1.0 };
 const LUZ_ESTUDIO = { sol: [-0.52, 0.62, 0.66], solCor: [1.55, 1.47, 1.39], ceu: [0.36, 0.34, 0.38], chao: [0.2, 0.17, 0.19], contra: [0.6, 0.3, -0.74], contraCor: [0.5, 0.52, 0.85], nevoa: [0, 0, 0], perto: 900, exposicao: 1.0 };
 
 function montarMotor() {
@@ -43,8 +44,7 @@ function montaSombra() {
   sombraFB = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, sombraFB); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tSombra, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 }
 function layout() {                                // as contas de tamanho são as do original (85-saida.js)
-  const dpr = window.devicePixelRatio || 1, bar = document.querySelector('.bar').offsetHeight, touchH = document.body.classList.contains('touch') ? document.getElementById('touch').offsetHeight : 0;
-  const availW = Math.max(120, document.documentElement.clientWidth - 32) * dpr, availH = Math.max(120, window.innerHeight - bar - touchH - 48) * dpr, cabe = Math.max(0.5, Math.floor(Math.min(availH / H, availW / (W * ASPECT)) * 4) / 4);
+  const dpr = window.devicePixelRatio || 1, livre = espacoDaTela(), availW = livre.w * dpr, availH = livre.h * dpr, cabe = Math.max(0.5, Math.floor(Math.min(availH / H, availW / (W * ASPECT)) * 4) / 4);
   K = Math.min(5, cabe); CW = K * ASPECT; screen.width = Math.round(W * CW); screen.height = Math.round(H * K); screen.style.width = (screen.width * cabe / K / dpr) + 'px'; F = screen.height / 1058;
   telaGL.width = Math.round(screen.width * reduz); telaGL.height = Math.round(screen.height * reduz); montaAlvos();
 }

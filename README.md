@@ -10,7 +10,8 @@ até o raio abrir um vão entre ele e a moça.
 É o mesmo jogo num palco 3D de verdade: o cenário da abertura foi modelado peça por peça, com luz, sombra, água que reflete e
 fogo com volume; os atores são os do próprio vídeo, quadro a quadro, em alta resolução e com corpo de verdade (frente, costas e
 lados); e a câmera anda pela fase com o herói. A pose, a silhueta, a roupa e as cores vêm do vídeo; o que ele não guarda (rosto, mãos,
-dobras do tecido) foi completado por uma rede de imagem: é uma reconstituição, não o rosto real dos atores.
+dobras do tecido) foi completado por uma rede de imagem: é uma reconstituição, não o rosto real dos atores. Cada personagem tem um
+rosto só, inventado, o mesmo em todos os quadros e nos planos fechados.
 Precisa de um navegador com WebGL 2.
 
 ## Controles

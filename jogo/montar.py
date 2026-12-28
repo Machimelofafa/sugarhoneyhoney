@@ -52,7 +52,8 @@ print('index.html:', len(html), 'bytes')
 s3 = aqui / 'src3d'
 cenario['relevo'] = {k: dataurl(at / f'{k}.png', 'image/png') for k in ('olhos_z',)}
 cenario['logo3d'] = json.loads((at / 'logo3d.json').read_text(encoding='utf-8'))
-cenario['filmados'] = {'cor': dataurl(s3 / 'filmados.webp', 'image/webp'), 'prof': dataurl(s3 / 'filmados_z.webp', 'image/webp'), 'q': json.loads((s3 / 'filmados.json').read_text(encoding='utf-8'))}
+cenario['filmados'] = {'cor': dataurl(s3 / 'filmados.webp', 'image/webp'), 'prof': dataurl(s3 / 'filmados_z.webp', 'image/webp'), 'q': json.loads((s3 / 'filmados.json').read_text(encoding='utf-8')),
+                       'rosto': dataurl(s3 / 'cabecas.webp', 'image/webp'), 'cab': json.loads((s3 / 'cabecas.json').read_text(encoding='utf-8'))}
 cenario['chaves'] = {**json.loads((s3 / 'planos.json').read_text(encoding='utf-8')), 'c': json.loads((s3 / 'planos_corpos.json').read_text(encoding='utf-8')), **{k: dataurl(s3 / f'planos_{k}.webp', 'image/webp') for k in ('mov', 'z')},
                      **{k: [dataurl(s3 / f'planos{n}{e}.webp', 'image/webp') for n in range(2)] for k, e in (('cor', ''), ('rec', '_rec'))}}      # as fotos vão em duas folhas de até 4096 px, o limite de muito celular
 cenario['closes']['img'] = dataurl(s3 / 'planos_fundo.webp', 'image/webp')      # os mesmos planos, sem as figuras pequenas da beira e da água

@@ -4,10 +4,7 @@
 let scanPattern = null, vignette = null;
 function layout() {
   const dpr = window.devicePixelRatio || 1;
-  const bar = document.querySelector('.bar').offsetHeight;
-  const touchH = document.body.classList.contains('touch') ? document.getElementById('touch').offsetHeight : 0;
-  const availW = Math.max(120, document.documentElement.clientWidth - 32) * dpr;
-  const availH = Math.max(120, window.innerHeight - bar - touchH - 48) * dpr;
+  const livre = espacoDaTela(), availW = livre.w * dpr, availH = livre.h * dpr;
   const k = Math.min(availH / H, availW / (W * ASPECT));
   // a placa do cenário é maior que a tela e é reduzida com suavização, então não precisa de escala inteira
   // (o vídeo tem 4,45 px por linha do cenário: acima de 5 só custaria tempo; o navegador amplia o resto)

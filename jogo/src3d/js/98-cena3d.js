@@ -13,18 +13,21 @@ const estagio = {
   opacos(p) { const t = cena.t; desenhaPalco(p, t); desenhaAtores3d(p); desenhaJacare(p, t); desenhaCoracoes(p, t); desenhaCacos(p); if (p === 'cor') { desenhaNuvens(t); desenhaEstouros(); if (raioCai()) desenhaMalha(raios3[(raio.t >> 2) % 3], null, 'cor', null, 1.6); } },
   ceu(w, h) { desenhaCeu(undefined, undefined, w, h); }, aditivo(h) { desenhaFogo(); desenhaPontos(h); },
 };
-let quadroAntes = -1;
+let ultimaChave = '';
 function render(dt) {
-  dt = typeof dt === 'number' ? dt : 1 / 60; cena.dt = dt; cena.t += dt; const it = montagem.item, tipo = it ? it.tipo : '', fim = state === 'win' && !!winData && winData.fimT >= 0, over = state === 'over' && stateT >= 40, olhos = tipo === 'olhos' || !tipo && state === 'title', novo = !visao.pronta;
-  cena.clarao = raio && raio.t < 30 ? (raio.t < 8 ? 1 - raio.t * 0.07 : raioCai() ? 0.28 : 0.05) : 0; if (paused && !emMontagem()) cena.dt = 0;
+  dt = typeof dt === 'number' ? dt : 1 / 60; const it = montagem.item, tipo = it ? it.tipo : '', chave = chavePlano(), novo = !visao.pronta || chave !== ultimaChave; ultimaChave = chave;
+  // na pausa o relógio da cena para junto com o do jogo; na abertura ele é o do vídeo, para a apresentação ser a mesma quanto quer que se espere no título
+  cena.dt = paused ? 0 : dt; if (state === 'intro' && it) cena.t = (it.a - 1) / VFPS + montagem.t / 60; else cena.t += cena.dt;
+  const fim = state === 'win' && !!winData && winData.fimT >= 0, over = state === 'over' && stateT >= 40, olhos = tipo === 'olhos' || !tipo && state === 'title';
+  cena.clarao = raio && raio.t >= 0 && raio.t < 30 ? (raio.t < 8 ? 0.5 - raio.t * 0.035 : raioCai() ? 0.2 : 0.04) : 0;
   if (tipo === 'close' && closesPx) { moveCamera(dt); montaClose(); pintaCena({ luz: LUZ_ESTUDIO, raioS: 10, opacos: desenhaClose3d, veu: null }); chaveOlhos = -1; }
-  else if (olhos) { moveCamera(dt); montaOlhos(tipo ? montagem.t : stateT); pintaCena({ luz: LUZ_ESTUDIO, raioS: 10, opacos: desenhaOlhos3d }); }
-  else if (tipo === 'logo' || fim) { moveCamera(dt); const v = tipo ? quadroVideo() : LOGO.a + 116; pintaCena({ luz: LUZ_ESTUDIO, raioS: 7, opacos: p => desenhaMalha(letreiro3.m, null, p), veu: [0, 0, 0, fim ? 0.72 : 1 - clamp((LOGO.a + 116 - v) / 30, 0.28, 1)] }); }
-  else if (over) { passoCoracaoGrande(dt); passoTremor(dt); moveCamera(dt); pintaCena({ luz: LUZ_ESTUDIO, raioS: 8, opacos: desenhaCoracaoGrande }); }
-  else {
-    passoTremor(dt); passoAtores(dt, novo); passoFogo(cena.dt, cena.t); passoRespingos(cena.dt); passoPontos(cena.dt); moveCamera(dt);
+  else if (olhos) { moveCamera(dt); montaOlhos(tipo ? montagem.t : stateT, !!tipo); pintaCena({ luz: LUZ_ESTUDIO, raioS: 10, opacos: desenhaOlhos3d }); }
+  else if (tipo === 'logo' || fim) { moveCamera(dt); const v = tipo ? quadroVideo() : LOGO.a + 116, k = 0.1 + 0.9 * suave(v, LOGO.a, LOGO.a + 22), s = 0.72 + 0.28 * suave(v, 2177, LOGO.a); pintaCena({ luz: Object.assign({}, LUZ_LETREIRO, { solCor: LUZ_LETREIRO.solCor.map(c => c * s), ceu: LUZ_LETREIRO.ceu.map(c => c * k), chao: LUZ_LETREIRO.chao.map(c => c * k), contraCor: LUZ_LETREIRO.contraCor.map(c => c * k) }), raioS: 42, opacos: p => { if (p !== 'sombra') desenhaMalha(letreiro3.m, M4.poe([0, 0, 0], 0, letreiro3.escala), p); }, veu: [0, 0, 0, fim ? 0.72 : 1 - clamp((LOGO.a + 116 - v) / 30, 0.28, 1)] }); }
+  else if (over) { passoCoracaoGrande(cena.dt); passoTremor(cena.dt); moveCamera(dt); pintaCena({ luz: LUZ_ESTUDIO, raioS: 8, opacos: desenhaCoracaoGrande }); }
+  else comRoteiro(() => {
+    if (novo) passoAtores(0, true); passoTremor(cena.dt); passoAtores(cena.dt, novo); passoFogo(novo ? 1 : cena.dt, cena.t); passoCoracoes(cena.dt, novo); passoRespingos(cena.dt); passoPontos(cena.dt); moveCamera(dt); passoPoste(novo ? 1 : cena.dt);
     adiantaFilme(); pintaCena(Object.assign({ luz: LUZ_PALCO, luzes: luzesDoPalco(cena.t), agua: true, raioS: CAM.raio || 10, alvo: CAM.raio > 12 ? [0, 3, -6] : CAM.alvo, veu: state === 'over' ? [0, 0, 0, stateT / 40] : paused && !it ? [0.016, 0.012, 0.04, 0.55] : null }, estagio));
-  }
+  });
   // por cima, só os textos e o placar
-  sc.clearRect(0, 0, screen.width, screen.height); if (state === 'play' && !it && !visao.geral) desenhaPlacar2d(dt); overlayText();
+  sc.clearRect(0, 0, screen.width, screen.height); desenhaPlacar2d(dt, state === 'play' && !it && !visao.geral); overlayText();
 }

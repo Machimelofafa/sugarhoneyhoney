@@ -6,6 +6,9 @@
 const CL = CLOSES.planos;
 // item da montagem: { tipo, a, b } com a..b = quadros do vídeo que ele cobre (toca na velocidade do vídeo)
 const close = nome => ({ tipo: 'close', nome, a: CL[nome].a, b: CL[nome].b });
+// planos do próprio palco que a abertura intercala com o jogo (só na versão 3D: src3d/js/87-roteiro3d.js)
+const CENAS = { chegada: [353, 412], moca: [417, 477], conjunto: [897, 940], volta: [1277, 1336], passeio: [1369, 1474] };
+const cenas = (...nomes) => EM3D ? nomes.map(nome => ({ tipo: 'cena', nome, a: CENAS[nome][0], b: CENAS[nome][1] })) : [];
 const montagem = { fila: [], item: null, t: 0, fim: null };
 function tocar(itens, fim) {
   if (montagem.item) {                       // já tem montagem: entra no fim da fila

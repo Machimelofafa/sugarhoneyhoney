@@ -5,12 +5,14 @@ const PLAY_CRED = ['JAYME', 'EDUARDO', 'MARIA ESTELA', 'ANA ROSA', 'CRISTINA', '
   'as crianças', 'apresentando', 'SERGIO', 'LOLITA'];
 const credFila = PLAY_CRED.map(k => CREDITOS.findIndex(c => c.l.join(' / ').includes(k)));
 const cred = { visto: new Set(), i: 0, t: 0, espera: 220 };
+const momentoCalmo = () => !caption && !raio && hero.state === 'normal' && !hero.hidden && hero.inv <= 0 && !(vilaoDeCabeca() && Math.abs(hero.y - villain.y) < 12) && !vao.aberto;
 function reiniciaCreditos() { cred.visto.clear(); cred.i = 0; cred.t = 0; cred.espera = 220; }
 // durante a fase, os letreiros que no vídeo passam sobre o jogo vão entrando em ordem, um de cada vez
 function passoCreditos() {
   while (cred.i < credFila.length && cred.visto.has(credFila[cred.i]) && cred.t === 0) cred.i++;
   if (cred.i >= credFila.length) return;
   if (cred.espera > 0) { cred.espera--; return; }
+  if (cred.t === 0 && !momentoCalmo()) return;                // não entra por cima de luta, tombo, legenda ou raio
   const c = CREDITOS[credFila[cred.i]];
   cred.t++;
   if (cred.t >= (c.b - c.a + 1) * 60 / VFPS) { cred.visto.add(credFila[cred.i]); cred.i++; cred.t = 0; cred.espera = 200; }

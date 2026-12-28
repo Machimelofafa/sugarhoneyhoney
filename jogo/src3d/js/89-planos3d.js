@@ -7,12 +7,17 @@
 // Fora do pedaço que a foto cobre, entra o quadro alisado. O fundo e os corações são os do jogo, ponto por ponto.
 const FORA = 18, FORA_Y = 10, NIT = 12;                        // pontos espelhados em volta do quadro; pixels por ponto na composição
 const CHAVES = A.chaves;                                       // { cor, rec: [folha, folha]; mov, z: folhas; k: { quadro: [x, y, l, a, pedaço do quadro: x, y, l, a, folha] }; f: { quadro: [[foto, x, y]] }; c: { quadro: [corpo, virado, x, y, escala] } dos planos abertos; o: [foto, ...] dos olhos }
+// No plano da beira o raio pisca, um quadro sim, um não, e a faixa dos créditos o partiu em dois. O fundo desses quadros é o do quadro limpo
+// ao lado, na mesma pose; o raio é uma peça à parte, com o contorno (em blocos do plano) dos dois pedaços emendados.
+const RAIO_BEIRA = [[66, -3], [87, -3], [72, 13], [77, 14], [51, 43], [61, 26], [55, 24]], SEM_RAIO = { 429: 428, 430: 428, 431: 433, 432: 433, 434: 435, 436: 437, 438: 439 }; let raioBeira3 = null;
 let closesPx = null, closesZ = null, olhosZ = null, chaveClose = '', fios3 = null, movPx = null, PCOMPOE = null;
 const plano3 = { pessoa: {}, fundo: {}, tex: null, fb: null, L: 0, A: 0, folhas: [], t: {} }, E3 = 0.16;
 async function carregarPlanos() {
   const [cz, oz, mv, ...fo] = await Promise.all([CHAVES.z, A.relevo.olhos_z, CHAVES.mov, ...CHAVES.cor, ...CHAVES.rec].map(imagem)), nf = CHAVES.cor.length; for (let i = 0; i < 200 && !closesImg; i++) await new Promise(r => setTimeout(r, 25)); closesPx = bytes(closesImg); closesZ = bytes(cz); olhosZ = bytes(oz); movPx = bytes(mv); movPx.L = mv.width;
   for (let i = 0; i < nf; i++) plano3.folhas.push({ cor: textura({ img: fo[i], mip: true }), rec: textura({ img: fo[nf + i], mip: true }), larg: fo[i].width, alt: fo[i].height }); CHAVES.cor = CHAVES.rec = CHAVES.mov = CHAVES.z = null;
   const m = new Malha().pinta(MAT.laca, '#d4000f', 236); m.caixa(-16, -0.175, -0.7, 16, 0.175, 0.55, 0.09); fios3 = m.pronta();
+  const w = CL.beira.P[0] / 100, h = CL.beira.P[1] / 100, pol = d => RAIO_BEIRA.map(([x, y]) => [(x + d) * w, (y + d * 0.6) * h]), r = new Malha();      // o raio do plano da beira, inteiro, com a sua sombra preta
+  r.pinta(MAT.laca, '#08060f').piso(pol(3.2), -0.75, -0.55, 0.01).pinta(MAT.laca, '#f2dc3c').piso(pol(0), -0.5, 0, 0.03); raioBeira3 = r.pronta();
   PCOMPOE = programa(TELA_CHEIA, `
 uniform sampler2D tChaves, tRec, tMov, tTom, tBase, tFundo, tCena; uniform vec4 uFoto[2], uCampo, uMold; uniform vec2 uN, uFolhaK; uniform float uTem; out vec4 cor;      // uFoto: lugar da foto na folha e no quadro; uCampo: tamanho da folha e margens; uMold: moldura
 vec4 foto(vec2 p, out float d) { vec4 k = uFoto[0], r = uFoto[1]; vec2 q = (p - r.xy) / r.zw, m = min(q, 1. - q) * r.zw; d = smoothstep(-1.2, -.2, min(m.x, m.y)); vec2 t = (k.xy + clamp(q, vec2(.004), vec2(.996)) * k.zw) / uFolhaK; return vec4(pow(texture(tChaves, t).rgb, vec3(2.2)), texture(tRec, t).r); }
@@ -76,24 +81,27 @@ function desenhaFolha(foto, nx, ny, fx, fy, mold) {
 }
 const RASO = { rosto: 0.42, rosto2: 0.42, surpresa: 0.75, casal: 0.8 };             // de perfil o relevo cheio entorta o rosto
 function montaClose() {
-  const it = montagem.item, p = CL[it.nome], v = clamp(quadroVideo(), p.a, p.b), q = p.q[v - p.a], k = it.nome + q; if (k === chaveClose) return p; chaveClose = k;
+  const it = montagem.item, p = CL[it.nome], v = clamp(quadroVideo(), p.a, p.b), q = SEM_RAIO[p.q[v - p.a]] || p.q[v - p.a], k = it.nome + q; if (k === chaveClose) return p; chaveClose = k;
   const { nx, ny } = p, L = closesImg.width, w = p.P[0] / 100, h = p.P[1] / 100, alto = 0.25 / 255 * nx * w * (RASO[it.nome] || 0.95), cor = (i, j, f = q) => ((CLPOS[f][1] + j) * L + CLPOS[f][0] + i) * 4, m = molduraDe(it.nome), fx = nx - m.d, fy = ny - m.b, vira = (i, a, f) => i < a ? 2 * a - 1 - i : i >= f ? 2 * f - 1 - i : i;
   compoe(q, nx, ny, cor, closesPx, (i, j, f) => { const o = cor(i, j, f), g = closesZ[o + 1]; return g > 127 ? 2 : g > 55 ? 3 : g > 15 ? 4 : closesZ[o] >= 6 ? 1 : 0; }, [m.e, 0, m.d, m.b], FORA, FORA_Y);
   const X = nx + 2 * FORA, Y = ny + 2 * FORA_Y; relevoFilmado(plano3.pessoa, X, Y, (i, j) => { const z = closesZ[cor(vira(i - FORA, m.e, fx), vira(j - FORA_Y, 0, fy))]; return z >= 6 ? z * alto : -1; }, 0, z => 0.35 + z * 0.7, w, h, -FORA, FORA_Y, 0, 0.5); relevoFilmado(plano3.fundo, X, Y, () => 0, -3.4, () => 0.1, w, h, -FORA, FORA_Y, 0.5, 0.5); return p;
 }
 function desenhaPlano(m, passada, fundo) { const p = plano3; if (fundo) desenhaCasca(p.fundo, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0.25); desenhaCasca(p.pessoa, p.tex, p.L, p.A, m, passada, [1, 1, 1, 0], null, 0, 0.06); }
 function desenhaClose3d(passada) {
-  if (!closesPx) return; const p = CL[montagem.item.nome], x0 = (p.F[0] + p.P[0] / 2 - 704) / 100, y0 = (529 - p.F[1] - p.P[1] / 2) / 100, w = p.P[0] / 100, h = p.P[1] / 100; desenhaPlano(M4.poe([x0, y0, -0.4], 0, E3), passada, true);
+  if (!closesPx || passada === 'sombra' && montagem.item.nome === 'tenis') return;      // atrás dos tênis o vídeo é uma cor lisa: sem a sombra das pernas nela
+  const p = CL[montagem.item.nome], x0 = (p.F[0] + p.P[0] / 2 - 704) / 100, y0 = (529 - p.F[1] - p.P[1] / 2) / 100, w = p.P[0] / 100, h = p.P[1] / 100; desenhaPlano(M4.poe([x0, y0, -0.4], 0, E3), passada, true);
   // nos planos abertos, quem está em cena são os mesmos corpos da fase, no lugar em que o vídeo os mostra
-  const c = CHAVES.c[p.q[clamp(quadroVideo(), p.a, p.b) - p.a]]; if (!c) return; const [id, vira, x, y, e] = c, ids = FILME.q[id] ? [id] : [id + '.h', id + '.g'], k = e * h, q = FILME.q[ids[0]].q, s = vira ? -k : k; if (montagem.item.nome === 'agua') filme.tona = y0 - 31.5 * h;
+  const q0 = p.q[clamp(quadroVideo(), p.a, p.b) - p.a], c = CHAVES.c[SEM_RAIO[q0] || q0]; if (SEM_RAIO[q0] > 430) desenhaMalha(raioBeira3, M4.poe([x0, y0, 0.05], 0, 1, Math.PI / 2), passada, null, 1.3); if (!c) return; const [id, vira, x, y, e] = c, ids = FILME.q[id] ? [id] : [id + '.h', id + '.g'], k = e * h, q = FILME.q[ids[0]].q, s = vira ? -k : k; if (montagem.item.nome === 'agua') filme.tona = y0 - 31.5 * h;
   for (const id of ids) desenhaFilmado(id, M4.poe([x0 + (x - 0.5) * w - q[0] * s, y0 - (y - 0.5) * h - q[1] * k, 0.2], 0, [s, k, k]), passada, [1, 1, 1, 0]); filme.tona = -1e4;
 }
 
 // ---------- a faixa dos olhos entre os dois fios vermelhos ----------
 let chaveOlhos = -1; const olhos3 = { y0: 0, y1: 0, f0: 0, f1: 0, sy: 1 };
-function montaOlhos(T) {
+// para onde ele olha, no quadro do vídeo em que troca: em frente, para a direita, em frente, para a esquerda, em frente
+const OLHAR = [[0, 4], [30, 1], [51, 2], [64, 3], [87, 4]];
+function montaOlhos(T, video) {
   const o = OLHOS, meio = (o.fio[0][0] + o.fio[1][1] + 1) / 2, abre = suave(T, 0, 26), topo = meio + (o.fio[0][0] - meio) * abre, base = meio + (o.fio[1][1] + 1 - meio) * abre, fio = o.fio[0][1] - o.fio[0][0] + 1; olhos3.f0 = (529 - topo - fio / 2) / 100; olhos3.f1 = (529 - base + fio / 2) / 100; olhos3.sy = Math.max(0.02, (base - topo - 2 * fio) / (o.y1 - o.y0)); olhos3.y0 = topo + fio;
-  const k = Math.floor(T / 90) % o.quadros.length; if (k === chaveOlhos) return; chaveOlhos = k; chaveClose = '';
+  const k = noTempo(OLHAR, video ? quadroVideo() : T * 0.3 % 106); if (k === chaveOlhos) return; chaveOlhos = k; chaveClose = '';      // no título, a mesma sequência, mais devagar
   // cada quadro dos olhos tem a sua imagem inteira em alta resolução
   const nx = o.nx, ny = o.ny, X = nx + 12, cheio = new Float32Array(nx * ny * 4).fill(1), par = new Uint8Array(4).fill(128); mapa('base', nx, ny, cheio); mapa('fundo', nx, ny, cheio); mapa('cena', nx, ny, new Float32Array(nx * ny * 4)); mapa('mov', 1, 1, par); mapa('tom', nx, ny, cheio); folhaPlano(X * NIT * 2 * 2, ny * NIT * 3); desenhaFolha(CHAVES.o[k], nx, ny, 6, 0, [0, 0, 0, 0]);
   relevoFilmado(plano3.pessoa, X, ny, (i, j) => olhosZ[((k * ny + j) * nx + (i < 6 ? 5 - i : i - 6 >= nx ? 2 * nx - 1 - (i - 6) : i - 6)) * 4] / 255 * 1.15, 0, () => 1.2, o.px / 100, o.py / 100, -6, 0, 0, 0.5);
@@ -120,29 +128,40 @@ function desenhaCoracaoGrande(passada) {
 }
 
 // ---------- letreiro final: letras maciças ----------
-const letreiro3 = { pingo: [0, 0, 0.5], m: null, cam: { alvo: [2.55, 0.72, 0.25], d: 4.9, el: -0.58, az: 0.6, r: 0.5, tan: 0.42 } };
+// Medidas no vídeo, com as letras deitadas: a escala e o lugar de cada linha (x, y), a inclinação das letras e do bloco, o pingo e o
+// recuo da câmera por quadro [quadro, alvo x, alvo y, distância, altura, rumo, tombo].
+const letreiro3 = { m: null, escala: 12, tan: 0.304, pingo: [1.531, 1.053, 0.158, 0.834], alto: 0.248, linhas: [[0.853, -0.423, 0.795, 0.396], [1.0, 0.0, 1.022, 0.0], [0.888, 0.667, 1.037, -0.191]], fundo: 0.360, torce: [0.278, -0.276, 1.353],
+  rota: [[2177, 1.86, 0.955, 0.055, 1.05, 1.42, -0.84], [2184, 1.95, 0.92, 0.118, 0.62, 1.42, -0.84], [2191, 2.05, 0.882, 0.197, 0.481, 1.422, -0.84], [2195, 2.032, 0.855, 0.343, 0.618, 1.397, -0.94], [2199, 2.026, 0.815, 0.574, 0.818, 1.362, -1.012], [2203, 2.029, 0.761, 0.903, 1.084, 1.32, -1.089], [2207, 2.042, 0.67, 1.426, 1.309, 1.287, -1.184], [2211, 2.143, 0.611, 2.132, 1.377, 1.345, -1.172], [2215, 2.28, 0.587, 2.725, 1.291, 1.349, -1.121], [2219, 2.441, 0.547, 3.331, 1.132, 1.308, -1.025], [2226, 2.697, 0.484, 4.398, 0.855, 1.136, -0.803], [2236, 2.795, 0.455, 5.26, 0.79, 1.118, -0.772]] };
 function fura(fora, furos) {                                  // costura cada furo no contorno: vira um polígono só
   let p = fora.slice(); for (const f0 of furos.slice().sort((a, b) => Math.max(...b.map(q => q[0])) - Math.max(...a.map(q => q[0])))) {
     const f = area2(f0) > 0 ? f0.slice().reverse() : f0.slice(); let m = 1e9, a = 0, b = 0; p.forEach((u, i) => f.forEach((v, j) => { const d = (u[0] - v[0]) ** 2 + (u[1] - v[1]) ** 2; if (d < m) { m = d; a = i; b = j; } })); p = [...p.slice(0, a + 1), ...f.slice(b), ...f.slice(0, b + 1), ...p.slice(a)];
   } return p;
 }
 function montarLetreiro() {
-  const m = new Malha(); let pingo = true; const pol = c => { const r = []; for (let i = 0; i < c.length; i += 2) { const q = [c[i], c[i + 1]], a = r[r.length - 1]; if (!a || Math.hypot(a[0] - q[0], a[1] - q[1]) > 1e-2) r.push(q); } if (Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < 1e-2) r.pop(); return r; };
-  A.logo3d.linhas.forEach((l, li) => { const z0 = li === 2 ? 0.42 : 0, z1 = li === 2 ? 0.5 : 0.5; for (const { ch, c } of l) {
-    const cs = c.map(pol), maior = cs.reduce((a, b) => Math.abs(area2(b)) > Math.abs(area2(a)) ? b : a), sinal = Math.sign(area2(maior)), solidos = cs.filter(q => Math.sign(area2(q)) === sinal), furos = cs.filter(q => Math.sign(area2(q)) !== sinal);
+  const m = new Malha(), T = letreiro3.torce; let pingo = true; const deita = (u, v, h) => { const z = 0.5 - (0.5 - h) * letreiro3.fundo - 0.5; return [u + T[0] * v + T[1] * z, v + T[2] * z, z + 0.5]; }; const pol = c => { const r = []; for (let i = 0; i < c.length; i += 2) { const q = [c[i], c[i + 1]], a = r[r.length - 1]; if (!a || Math.hypot(a[0] - q[0], a[1] - q[1]) > 1e-2) r.push(q); } if (Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < 1e-2) r.pop(); return r; };
+  A.logo3d.linhas.forEach((l, li) => { const E = letreiro3.linhas[li], z0 = li === 2 ? 0.42 : 0, z1 = li === 2 ? 0.5 : 0.5; for (const { ch, c } of l) {
+    const cs = c.map(pol).map(p => p.map(q => [q[0] * E[0] + E[1], q[1] * E[2] + E[3]])), maior = cs.reduce((a, b) => Math.abs(area2(b)) > Math.abs(area2(a)) ? b : a), sinal = Math.sign(area2(maior)), solidos = cs.filter(q => Math.sign(area2(q)) === sinal), furos = cs.filter(q => Math.sign(area2(q)) !== sinal);
     for (const s of solidos) {
-      if (ch === 'i' && s !== maior && li === 1 && pingo) { pingo = false; const x = s.reduce((t, q) => t + q[0], 0) / s.length, y = s.reduce((t, q) => t + q[1], 0) / s.length; letreiro3.pingo = [x, y, 0.5]; const n = 48, r = 0.2; m.pinta(MAT.liso, '#c80a34').placa(Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 6.28319) * r, y + Math.sin(i / n * 6.28319) * r]), -0.12, 0.51, (u, v, h) => [u, v, h], [[0, 0.495], [0.012, 0.51]]); continue; }
-      const f = area2(s) < 0 ? s.slice().reverse() : s, meus = s === maior ? furos : [], b = 0.008; m.pinta(MAT.metal, '#c9c9cf'); m.placa(f, z0, z1, (u, v, h) => [u, v, h], [[0, z1 - b], [b, z1]], false); for (const q of meus) m.placa(q, z0, z1, (u, v, h) => [u, v, h], [[0, z1]], false);
-      m.pinta(MAT.liso, '#f2f0f3'); const topo = fura(recua(f, b), meus), ix = topo.map(q => m.vert([q[0], q[1], z1], [0, 0, 1])); for (const [i, j, k] of orelhas(topo)) m.tri(ix[i], ix[j], ix[k]);
+      if (ch === 'i' && s !== maior && li === 1 && pingo) { pingo = false; const [x, y, r, o] = letreiro3.pingo, n = 64; m.pinta(MAT.liso, '#c80a34').placa(Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * 6.28319) * r, y + Math.sin(i / n * 6.28319) * r * o]), -0.5, letreiro3.alto, deita, [[0, letreiro3.alto - 0.012], [0.008, letreiro3.alto]]); continue; }
+      const f = area2(s) < 0 ? s.slice().reverse() : s, meus = s === maior ? furos : [], b = 0.008; m.pinta(MAT.metal, '#c9c9cf'); m.placa(f, z0, z1, deita, [[0, z1 - b], [b, z1]], false); for (const q of meus) m.placa(q, z0, z1, deita, [[0, z1]], false);
+      m.pinta(MAT.liso, '#f2f0f3'); const topo = fura(recua(f, b), meus), ix = topo.map(q => m.vert(deita(q[0], q[1], z1), [0, 0, 1])); for (const [i, j, k] of orelhas(topo)) m.tri(ix[i], ix[j], ix[k]);
     }
   } }); letreiro3.m = m.pronta();
 }
 
 // ---------- placar na tela, quando as caixas dos corações do cenário estão fora do quadro ----------
-const COR8 = ['.##..##.', '########', '########', '########', '.######.', '..####..', '...##...'], placar2 = { hp: [4, 4], t: [9, 9] };
-function desenhaPlacar2d(dt) {
+const COR8 = ['.##..##.', '########', '########', '########', '.######.', '..####..', '...##...'], placar2 = { hp: [4, 4], t: [9, 9], a: [0, 0] };
+// a caixa desse lado está inteira no quadro e grande o bastante para se ler? (folga: quanto falta para a beirada)
+function caixaNaTela(s, folga) {
+  const c = palco.caixas[s], m = cena.vp; if (!m) return false; let x0 = 1e9, x1 = -1e9; for (const x of [c.x0, c.x0 + c.c * 4]) for (const y of [c.y - c.h / 2, c.y + c.h / 2]) { const w = m[3] * x + m[7] * y + m[11] * c.z + m[15]; if (w < 0.1) return false; const X = (m[0] * x + m[4] * y + m[8] * c.z + m[12]) / w, Y = (m[1] * x + m[5] * y + m[9] * c.z + m[13]) / w; if (Math.abs(X) > folga || Math.abs(Y) > folga) return false; x0 = Math.min(x0, X); x1 = Math.max(x1, X); } return x1 - x0 > 0.2;
+}
+function desenhaPlacar2d(dt, ligado) {
   const e = CW, k = K; [hero.hp, villain.hp].forEach((n, s) => {
-    if (n < placar2.hp[s]) placar2.t[s] = 0; placar2.hp[s] = n; placar2.t[s] += dt; const cw = 6.2, x0 = s ? W - 4 - cw * 4 : 4, y0 = 6, h = 11.5; sc.fillStyle = 'rgba(6,5,14,.78)'; sc.fillRect((x0 - 0.8) * e, (y0 - 1.5) * k, (cw * 4 + 1.6) * e, (h + 3) * k); sc.strokeStyle = 'rgba(180,176,200,.35)'; sc.lineWidth = Math.max(1, k * 0.4); sc.strokeRect((x0 - 0.8) * e, (y0 - 1.5) * k, (cw * 4 + 1.6) * e, (h + 3) * k);
+    if (n < placar2.hp[s]) placar2.t[s] = 0; placar2.hp[s] = n; placar2.t[s] += paused ? 0 : dt;
+    // cada lado aparece uma vez só: na tela enquanto a caixa do cenário está fora do quadro, e o do vilão some depois do nocaute
+    const mostra = ligado && !(s && n <= 0 && placar2.t[1] > 1.2) && !caixaNaTela(s, placar2.a[s] > 0.5 ? 0.93 : 0.99); placar2.a[s] = ligado ? clamp(placar2.a[s] + (mostra ? dt : -dt) * 5, 0, 1) : 0; if (placar2.a[s] <= 0) return; sc.globalAlpha = placar2.a[s];
+    const cw = 6.2, x0 = s ? W - 4 - cw * 4 : 4, y0 = 6, h = 11.5; sc.fillStyle = 'rgba(6,5,14,.78)'; sc.fillRect((x0 - 0.8) * e, (y0 - 1.5) * k, (cw * 4 + 1.6) * e, (h + 3) * k); sc.strokeStyle = 'rgba(180,176,200,.35)'; sc.lineWidth = Math.max(1, k * 0.4); sc.strokeRect((x0 - 0.8) * e, (y0 - 1.5) * k, (cw * 4 + 1.6) * e, (h + 3) * k);
     for (let i = 0; i < 4; i++) { const on = i < n, perde = i === n && placar2.t[s] < 0.7; if (perde && Math.floor(placar2.t[s] * 12) % 2) continue; COR8.forEach((l, y) => { for (let x = 0; x < 8; x++) if (l[x] === '#') { sc.fillStyle = on || perde ? (perde ? '#ffd0c8' : x === 1 && y === 1 || x === 2 && y === 1 ? '#ff7a70' : y > 3 || x > 5 ? '#b00010' : '#e3101c') : '#2c2935'; const px = (x0 + i * cw + 0.45 + x * 0.66) * e, py = (y0 + 1.2 + y * 1.32) * k; sc.fillRect(Math.floor(px), Math.floor(py), Math.ceil(0.66 * e), Math.ceil(1.32 * k)); } }); }
+    sc.globalAlpha = 1;
   });
 }

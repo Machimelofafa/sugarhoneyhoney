@@ -36,7 +36,8 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   a abertura e o fim seguem a linha do tempo do vídeo; na fase ela fica num laço de 16 compassos (13,143 → 43,948 s,
   o trecho que se repete na música).
 - `ferramentas/teste-percurso.js` — percurso automático (fogo → escada → esteira → luta → jacaré → rolante → abraço)
-  para colar no console; `ferramentas/grava.js` grava esse percurso em PNGs para conferir glitches.
+  para colar no console, com ou sem pular as montagens; `ferramentas/teste-estados.js` confere o que ele não cobre (alçapão, derrota
+  e recomeço, pausa, câmera do jogador nos planos, créditos na segunda partida); `ferramentas/grava.js` grava esse percurso em PNGs para conferir glitches.
 - `3d/index.html` — a versão 3D, também num arquivo só e **gerada** pelo `montar.py`. É o mesmo jogo: usa os mesmos dados e
   todos os módulos de `src/js`, menos `85-saida` e `99-main`, trocados pelos de `src3d/js`. `src3d/casca.json` diz o que muda na
   página em relação a `src/shell-topo.html`. As regras, os tempos e o que machuca continuam os da grade do jogo original.
@@ -46,7 +47,8 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
     `84-filmados3d` os atores: qual quadro do vídeo aparece em cada instante e o corpo fechado e liso de cada quadro ·
     `85-atores3d` onde cada ator pisa, jacaré, corações, nuvens e estouros · `86-ambiente` céu, água com reflexo,
     fogo, faíscas, respingos e raio · `87-motor` a imagem: sombras, luz, cantos escurecidos, reflexo, brilho e cor final ·
-    `88-camera` · `89-planos3d` planos fechados, olhos do título, coração que racha, letreiro do fim e placar da tela ·
+    `87-roteiro3d` as cenas da abertura e do fim feitas com o próprio palco, cada uma com a sua linha do tempo em quadros do vídeo,
+    sem mexer na partida · `88-camera` o enquadramento e o quanto o jogador pode mudar de cada plano · `89-planos3d` planos fechados, olhos do título, coração que racha, letreiro do fim e placar da tela ·
     `98-cena3d` o que aparece em cada instante · `99-main3d` laço, qualidade automática, arrastar e ganchos de teste.
   - As medidas saem do quadro geral da abertura: cada peça tem a coluna e a linha que ocupa nele e ganha uma profundidade
     (`xDe`, `yDe`, `noPalco`). 100 pontos do quadro geral valem 1 unidade em z = 0. Por isso a visão geral (tecla V) repete a
@@ -55,12 +57,14 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
     lados (`src3d/filmados.webp` cor, `filmados_z.webp` profundidade da frente e das costas e o contorno, `filmados.json` onde está
     cada peça). Do vídeo vêm a pose, a silhueta, a roupa e a cor de cada pano; o que o mosaico dele não guarda (rosto, mãos, dobras,
     trama, fios de cabelo) foi completado por uma rede de imagem, e o que nenhum quadro mostra (lados, costas, o que ficou atrás de
-    um braço) continua os pontos visíveis mais próximos. É uma reconstituição plausível, não o rosto dos atores recuperado. A luz do
+    um braço) continua os pontos visíveis mais próximos. A cabeça é uma peça à parte, uma só por ator em todos os quadros
+    (`src3d/cabecas.webp` e `cabecas.json`), virada em cada um para onde o rosto do vídeo olha: por isso cada personagem é a mesma pessoa
+    do começo ao fim. É uma pessoa inventada, não o rosto dos atores recuperado. A luz do
     palco não repinta ninguém: só entram a sombra do cenário, o clarão do fogo e o dos golpes. O corpo se vira para onde a câmera
     estaria sem arrastar, e gira de verdade quando o ator muda de lado.
   - Os planos fechados têm a pessoa em alta resolução e o fundo e os corações no mosaico do jogo. 58 quadros foram refeitos como
     foto (`src3d/planos*.webp` e `planos.json`); os outros usam a foto mais parecida, levada para onde a pessoa está naquele instante
-    e com a cor larga do quadro do vídeo. É uma foto só por vez, para o rosto nunca aparecer dobrado. Nos dois
+    e com a cor larga do quadro do vídeo. O rosto dessas fotos tem a mesma identidade da cabeça usada na fase. É uma foto só por vez, para o rosto nunca aparecer dobrado. Nos dois
     planos abertos (a moça na beira e a queda na água) e no começo do abraço, quem aparece são os corpos da fase.
   - Cada piso do jogo tem uma linha no palco, com profundidade e altura (`LINHA3`, em `85-atores3d`); é onde anda quem está nele.
   - A qualidade se ajusta sozinha (`DEGRAUS`, em `99-main3d`): cai a resolução, depois o reflexo e os cantos escurecidos.
@@ -70,7 +74,9 @@ tempo do vídeo (quadros 1-352 e 1933-2307). Os créditos voltam como texto, no 
   `python3 filmados.py --ver saida.png hero.guard.0` mostra como um quadro foi separado em peças.
   - `marcas.py` diz, por quadro, onde estão as juntas, o que acrescentar e o que tirar; `mascaras.npz` é o recorte do ator no vídeo
     (`recorta.py`, SAM 2.1); `chaves.json` diz que quadros de cada plano fechado são
-    ampliados, `partida.json` quais deles partem de outra foto pronta do mesmo plano, e `planos_move.py` mede o que ainda falta cobrir.
+    ampliados (o dos olhos sai de uma foto só, com o caminho da câmera em `alta/planos/olhos.json`), `partida.json` quais deles partem de outra foto pronta do mesmo plano, e `planos_move.py` mede o que ainda falta cobrir.
+  - `rostos.json` diz onde fica e para onde olha a cabeça em cada quadro; `cabecas.py` junta as três cabeças numa folha só. Como elas foram
+    feitas: `rostos/LEIA-ME.md`.
   - Para ampliar de novo um quadro (torch, diffusers e transformers; uns 40 s por imagem sem placa de vídeo): `gera.py` parte da cor e
     da forma do vídeo (`guia.py`, `frases.py`) e usa RealVisXL V5.0 Lightning, ControlNet Union e o VAE sdxl-vae-fp16-fix, na pasta
     `MODELOS`; `mede.py` recorta e mede o relevo (SAM 2.1 e Depth Anything V2 Small); `guarda.py` leva o resultado para `alta/`. Nos

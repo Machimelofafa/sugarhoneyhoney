@@ -110,15 +110,38 @@ body.touch .keys { display: none; }
   border: 2px solid var(--line);
   background: var(--panel);
   color: var(--ink);
-  font: 700 12px/1 var(--display);
-  letter-spacing: .06em;
+  padding: 0;
+  font: 700 12px/1.05 var(--display);
+  letter-spacing: .02em;
   touch-action: none;
 }
+.tbtn svg { display: block; width: 20px; height: 20px; margin: auto; fill: currentColor; pointer-events: none; }
+.pad .tbtn { color: var(--arrow); }
+.tbtn[data-k="left"] svg { transform: rotate(-90deg); }
+.tbtn[data-k="down"] svg { transform: rotate(180deg); }
+.tbtn[data-k="right"] svg { transform: rotate(90deg); }
 .cluster .tbtn { width: 58px; height: 58px; }
-.cluster .tbtn.mini { width: 40px; height: 40px; font-size: 11px; }
-@media (max-width: 360px) { .pad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); } .pad .tbtn { width: 46px; height: 46px; } .cluster .tbtn { width: 50px; height: 50px; } }
+.cluster .tbtn.mini { width: 40px; height: 40px; }
+.tbtn.mini svg { width: 15px; height: 15px; }
+@media (max-width: 360px) { .pad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); } .pad .tbtn { width: 46px; height: 46px; } .cluster .tbtn { width: 50px; height: 50px; font-size: 10.5px; letter-spacing: 0; } }
 .tbtn.act { border-color: var(--heart); }
 .tbtn.on { background: #2a2350; }
+/* na hora do resgate, o botão do soco é a mão estendida */
+.tbtn.resgate { background: var(--heart); border-color: var(--arrow); color: #fff; font-size: 11px; letter-spacing: 0; animation: chama .7s ease-in-out infinite alternate; }
+@keyframes chama { to { box-shadow: 0 0 0 5px rgba(228, 223, 162, .35); } }
+@media (prefers-reduced-motion: reduce) { .tbtn.resgate { animation: none; } }
+/* celular deitado: a tela ocupa a altura toda, com os controles nos dois lados */
+body.lados #app { padding-block: 6px; gap: 0; }
+body.lados #touch { position: fixed; inset: auto 0 0 0; width: auto; max-width: none; align-items: flex-end; padding: 0 max(8px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+body.lados .pad, body.lados .cluster { pointer-events: auto; }
+body.lados .pad { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(2, 50px); gap: 5px; }
+body.lados .pad .tbtn { width: 50px; height: 50px; }
+body.lados .cluster { display: grid; grid-template-columns: repeat(2, 58px); gap: 8px; justify-items: center; }
+body.lados .tbtn { background: rgba(19, 16, 42, .72); }
+body.lados .tbtn.resgate { background: var(--heart); }
+body.lados .bar { position: fixed; top: 8px; right: max(8px, env(safe-area-inset-right, 0px)); width: 132px; }
+body.lados .toggles { flex-direction: column; gap: 4px; width: 100%; }
+body.lados .bar button, body.lados .bar a { box-sizing: border-box; width: 100%; font-size: 10px; letter-spacing: .04em; text-align: center; padding: 4px 6px; background: rgba(19, 16, 42, .72); }
 </style>
 
 <div id="app">
@@ -137,13 +160,13 @@ body.touch .keys { display: none; }
   </div>
   <div id="touch">
     <div class="pad">
-      <button class="tbtn" type="button" data-k="up" aria-label="Pular">▲</button>
-      <button class="tbtn" type="button" data-k="left" aria-label="Esquerda">◀</button>
-      <button class="tbtn" type="button" data-k="down" aria-label="Descer">▼</button>
-      <button class="tbtn" type="button" data-k="right" aria-label="Direita">▶</button>
+      <button class="tbtn" type="button" data-k="up" aria-label="Pular"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
+      <button class="tbtn" type="button" data-k="left" aria-label="Esquerda"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
+      <button class="tbtn" type="button" data-k="down" aria-label="Descer"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
+      <button class="tbtn" type="button" data-k="right" aria-label="Direita"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
     </div>
     <div class="cluster">
-      <button class="tbtn mini" type="button" data-k="pause" aria-label="Pausa">II</button>
+      <button class="tbtn mini" type="button" data-k="pause" aria-label="Pausa"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.6v9H2.5zM6.9 1.5h2.6v9H6.9z"/></svg></button>
       <button class="tbtn act" type="button" data-k="kick">CHUTE</button>
       <button class="tbtn act" type="button" data-k="punch">SOCO</button>
       <button class="tbtn act" type="button" data-k="jump">PULAR</button>
@@ -167,8 +190,15 @@ const HD = A.hd;                 // cenário com os pixels do vídeo (ferramenta
 const HX = HD.hx, HY = HD.hy;    // px da placa por célula
 const PAL = HD.pal;              // cores medidas no quadro de referência
 const STEP_FRAMES = 10;          // o cenário original anima a ~6 passos por segundo
+// o que sobra da janela para a tela do jogo. No celular deitado os controles ficam dos lados, por cima do que passar da largura deles
+function espacoDaTela() {
+  const toque = document.body.classList.contains('touch'), w = document.documentElement.clientWidth, h = window.innerHeight, lados = toque && w > h && h <= 520; document.body.classList.toggle('lados', lados);
+  if (lados) return { w: Math.max(120, w - 16, 0), h: Math.max(120, h - 12) };
+  return { w: Math.max(120, w - 32), h: Math.max(120, h - document.querySelector('.bar').offsetHeight - (toque ? document.getElementById('touch').offsetHeight : 0) - 48) };
+}
+const EM3D = !!document.getElementById('gl');      // os módulos daqui servem às duas versões; o que só vale numa delas olha isto
 const FONT = "'Jost', 'Futura', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif";
-const CONFIG = document.getElementById('gl') ? 'despedida-config-3d' : 'despedida-config-2';      // cada versão guarda as suas escolhas
+const CONFIG = EM3D ? 'despedida-config-3d' : 'despedida-config-2';      // cada versão guarda as suas escolhas
 const ROTULO = 'o jogo da abertura';
 const OUT = '#000000';
 const DBG = new URLSearchParams(location.search).has('dbg');   // ganchos de teste locais
@@ -806,7 +836,7 @@ function newGame() {
   girl = { x: 30, y: 60, dir: 1, estado: 'espera', t: 0, pausa: 60, alvo: 44, walk: 0 };
   checkpoint = { x: INICIO.x, y: INICIO.y };
   shards = []; respawnT = 0; playFrames = 0; winData = null; overData = null; introHearts = 0;
-  feitos = {}; estouros = []; raio = null; pendentes = []; vao.abre = 0; vao.aberto = false;
+  feitos = {}; estouros = []; raio = null; pendentes = []; vao.abre = 0; vao.aberto = false; caption = null; reiniciaCreditos();
 }
 
 const keys = { left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false };
@@ -820,7 +850,9 @@ function startGame() {
   musicaEm(0, true);
   // a abertura do vídeo até o começo do jogo: olhos com o elenco, o quadro geral, o painel enchendo de corações
   // e a moça com as mãos na boca (quadros 1-352)
-  tocar([{ tipo: 'olhos', a: 1, b: 106 }, { tipo: 'geral', a: 107, b: 207 }, { tipo: 'paineis', a: 208, b: 258 }, close('maos')],
+  // no 3D o quadro geral dá lugar, aos 5,5 s, ao salto por cima da laje e ao recuo diante das chamas, como no vídeo
+  const geral = EM3D ? [{ tipo: 'geral', a: 107, b: 160 }, { tipo: 'cena', nome: 'salto', a: 161, b: 207 }] : [{ tipo: 'geral', a: 107, b: 207 }];
+  tocar([{ tipo: 'olhos', a: 1, b: 106 }, ...geral, { tipo: 'paineis', a: 208, b: 258 }, close('maos')],
     () => { setState('play'); caption = { small: 'fase única', big: 'SUBA ATÉ ELA', t: 0, dur: 170 }; });
 }
 
@@ -859,7 +891,7 @@ function caiuFora(kind) {
   if (kind === 'trap') {
     SFX.splash();
     // como na abertura: o herói afunda, a moça cruza os braços enquanto um coração racha, ele passa a mão no rosto
-    const itens = feitos.agua ? [close('agua')] : [close('agua'), close('aflicao'), close('rosto')];
+    const itens = feitos.agua ? [close('agua')] : [close('agua'), close('aflicao'), close('rosto'), ...(h.hp > 0 ? cenas('volta') : [])];
     feitos.agua = true;
     respawnT = 1e9; tocar(itens, volta);
   } else { SFX.hurt(); respawnT = 50; shatterSlot(0, h.hp); if (h.hp <= 0) { respawnT = 1e9; depois(40, startGameOver); } }
@@ -918,6 +950,8 @@ function updateHero() {
   h.x = clamp(h.x + h.vx, 4, W - 4);
   h.walk += Math.abs(h.x - px);
 
+  // na primeira subida, a abertura mostra o vilão treinando, o herói chegando ao piso dele e a moça sozinha no alto
+  if (EM3D && h.lifting && !feitos.chegada) { feitos.chegada = true; tocar(cenas('chegada', 'moca'), () => { h.y = LIFT.top; h.vy = 0; h.lifting = false; h.ground = findLanding(h.x, h.y - 1, h.y + 1); }); return; }
   // esteira vertical: só puxa para cima quem está dentro dela, abaixo do piso do vilão
   const inLift = h.x >= LIFT.x0 && h.x <= LIFT.x1 && h.y > LIFT.top + 0.5 && h.y <= LIFT.bottom + 0.5 && h.vy >= -0.5;
   h.lifting = false;
@@ -1008,25 +1042,26 @@ function afterMove(px) {
   if ((gid === 'escadaE' && h.x < 40 || gid === 'patamar') && checkpoint.y > 161) checkpoint = { x: 21, y: 161 };
   if (gid === 'vfloor' && !vilaoDeCabeca() && checkpoint.y > 137) checkpoint = { x: 92, y: 137 };
   if (gid === 'ledgeR' && checkpoint.y > 130) checkpoint = { x: 150, y: 130 };
-  if (gid === 'ledgeR' && !feitos.jacare) { feitos.jacare = true; tocar([close('tenis'), close('sorriso')]); }   // os tênis e a moça sorrindo
+  if (gid === 'ledgeR' && !feitos.jacare) { feitos.jacare = true; tocar([close('tenis'), close('sorriso'), ...cenas('conjunto')]); }   // os tênis e a moça sorrindo
   if (gid === 'roof' || gid === 'rolante' && h.y < 70) {
     if (checkpoint.y > 58) checkpoint = { x: 124, y: 58 };
-    if (gid === 'roof' && !feitos.alto) { feitos.alto = true; tocar([close('olha')]); }                       // ela olha para o alto
+    if (gid === 'roof' && !feitos.alto) { feitos.alto = true; tocar([close('olha'), ...cenas('passeio')]); }  // ela olha para o alto
   }
 }
 
 function iniciaRaio() {
-  raio = { t: 0 }; hero.state = 'espanto'; hero.vx = 0; hero.crouch = false;
+  raio = { t: EM3D ? -34 : 0 }; hero.state = 'espanto';      // no 3D a câmera abre antes, para os dois e o ponto da ruptura estarem no quadro
+  hero.vx = 0; hero.crouch = false;
   girl.estado = 'beira'; girl.x = MOCA_BEIRA; girl.dir = 1;
-  SFX.raio();
+  if (!EM3D) SFX.raio();
 }
 function updateRaio() {
   if (!raio) return;
-  raio.t++;
+  raio.t++; if (EM3D && raio.t === 0) SFX.raio();
   if (raio.t > 8) vao.abre = Math.min(1, vao.abre + 0.06);
   if (raio.t === 36) {
     // a moça na beira, o raio, ela perde o equilíbrio; depois o close dela com a cabeça para trás
-    tocar([close('beira'), close('cabeca')], () => { raio = null; vao.aberto = true; vao.abre = 1; hero.state = 'normal'; caption = { small: 'estenda a mão', big: 'X', t: 0, dur: 150 }; });
+    tocar([close('beira'), close('cabeca')], () => { raio = null; vao.aberto = true; vao.abre = 1; hero.state = 'normal'; });
   }
 }
 
@@ -1076,7 +1111,8 @@ function startWin() {
   winData.side = 1; hero.x = girl.x + DUO_DX; hero.dir = -1; girl.dir = 1;
   if (temMusica()) musicaEm(1933 / VFPS, false); else SFX.win();
   // o fim da abertura: os créditos da direção, o abraço, o casal com o coração crescendo e o logotipo
-  tocar([close('direcao'), { tipo: 'duo', a: 1989, b: 2128 }, close('casal'), { tipo: 'logo', a: 2191, b: 2307 }], () => { winData.fimT = 0; });
+  // (no 3D, o vermelho do coração, quando cobre a tela, já é o do pingo do letreiro; e em vez do céu vazio, os dois se preparam para o gesto; a cena do abraço vai até o corte para o casal)
+  tocar([EM3D ? { tipo: 'cena', nome: 'gesto', a: 1933, b: 1988 } : close('direcao'), { tipo: 'duo', a: 1989, b: 2130 }, ...(EM3D ? [Object.assign(close('casal'), { b: 2176 }), { tipo: 'logo', a: 2177, b: 2307 }] : [close('casal'), { tipo: 'logo', a: 2191, b: 2307 }])], () => { winData.fimT = 0; });
 }
 function startGameOver() { setState('over'); overData = { pieces: null }; SFX.over(); musicaPara(); }
 
@@ -1168,6 +1204,9 @@ function updateGirl() {
 const CL = CLOSES.planos;
 // item da montagem: { tipo, a, b } com a..b = quadros do vídeo que ele cobre (toca na velocidade do vídeo)
 const close = nome => ({ tipo: 'close', nome, a: CL[nome].a, b: CL[nome].b });
+// planos do próprio palco que a abertura intercala com o jogo (só na versão 3D: src3d/js/87-roteiro3d.js)
+const CENAS = { chegada: [353, 412], moca: [417, 477], conjunto: [897, 940], volta: [1277, 1336], passeio: [1369, 1474] };
+const cenas = (...nomes) => EM3D ? nomes.map(nome => ({ tipo: 'cena', nome, a: CENAS[nome][0], b: CENAS[nome][1] })) : [];
 const montagem = { fila: [], item: null, t: 0, fim: null };
 function tocar(itens, fim) {
   if (montagem.item) {                       // já tem montagem: entra no fim da fila
@@ -1246,12 +1285,14 @@ const PLAY_CRED = ['JAYME', 'EDUARDO', 'MARIA ESTELA', 'ANA ROSA', 'CRISTINA', '
   'as crianças', 'apresentando', 'SERGIO', 'LOLITA'];
 const credFila = PLAY_CRED.map(k => CREDITOS.findIndex(c => c.l.join(' / ').includes(k)));
 const cred = { visto: new Set(), i: 0, t: 0, espera: 220 };
+const momentoCalmo = () => !caption && !raio && hero.state === 'normal' && !hero.hidden && hero.inv <= 0 && !(vilaoDeCabeca() && Math.abs(hero.y - villain.y) < 12) && !vao.aberto;
 function reiniciaCreditos() { cred.visto.clear(); cred.i = 0; cred.t = 0; cred.espera = 220; }
 // durante a fase, os letreiros que no vídeo passam sobre o jogo vão entrando em ordem, um de cada vez
 function passoCreditos() {
   while (cred.i < credFila.length && cred.visto.has(credFila[cred.i]) && cred.t === 0) cred.i++;
   if (cred.i >= credFila.length) return;
   if (cred.espera > 0) { cred.espera--; return; }
+  if (cred.t === 0 && !momentoCalmo()) return;                // não entra por cima de luta, tombo, legenda ou raio
   const c = CREDITOS[credFila[cred.i]];
   cred.t++;
   if (cred.t >= (c.b - c.a + 1) * 60 / VFPS) { cred.visto.add(credFila[cred.i]); cred.i++; cred.t = 0; cred.espera = 200; }
@@ -1299,18 +1340,25 @@ function desenhaCreditos() {
 // ===================================================================
 // Passo da lógica (60 por segundo)
 // ===================================================================
+// "estenda a mão" fica na tela enquanto (e só enquanto) ele alcança a mão dela
+function avisoResgate() {
+  const da = state === 'play' && podeResgatar(); if (da && !(caption && caption.resgate)) caption = { resgate: true, small: 'estenda a mão', big: toque() ? 'DAR A MÃO' : 'X', t: 0, dur: 1e9 }; else if (!da && caption && caption.resgate) caption = null;
+  botaoResgate(!!da && !emMontagem());
+}
+// na pausa param todos os relógios do jogo, os das poses e os da montagem também
 function update() {
+  if (paused) { pressed.jump = pressed.punch = pressed.kick = pressed.start = pressed.up = false; return; }
   frame++; stateT++;
-  if (emMontagem()) { if (!paused) passoMontagem(); }
+  if (emMontagem()) passoMontagem();
   else if (state === 'title') { if (pressed.start || pressed.jump) startGame(); }
-  else if (state === 'play' && !paused) {
+  else if (state === 'play') {
     playFrames++;
     if (caption) { caption.t++; if (caption.t > caption.dur) caption = null; }
     for (const p of pendentes) p.t--;
     const prontos = pendentes.filter(p => p.t <= 0); pendentes = pendentes.filter(p => p.t > 0);
     for (const p of prontos) p.f();
     if (!emMontagem()) { updateHero(); updateVillain(); updateCroc(); updateGirl(); updateRaio(); passoCreditos(); }
-    updateShards();
+    updateShards(); avisoResgate();
   } else if (state === 'win') {
     if (winData.fimT >= 0) { winData.fimT++; if (winData.fimT > 40 && (pressed.start || pressed.jump)) { musicaPara(); setState('title'); } }
   } else if (state === 'over') {
@@ -1327,7 +1375,7 @@ const pick = (ator, nome, i) => { const l = ANIM[ator][nome]; return l[((Math.fl
 
 function heroSprite() {
   const h = hero;
-  const moving = (keys.left || keys.right) && state === 'play';
+  const moving = (keys.left || keys.right) && state === 'play' && h.state !== 'espanto';
   if (h.state === 'burn') return pick('hero', 'hurt', 1);
   if (h.state === 'sink') return pick('hero', 'swim', h.walk / 5);
   if (h.state === 'trap' || h.state === 'abismo') return pick('hero', 'fall', 1);
@@ -1481,8 +1529,9 @@ function drawCaption() {
   if (!caption || emMontagem()) return;
   const t = caption.t, d = caption.dur;
   const a = Math.min(1, t / 15, (d - t) / 20);
-  text(caption.small, 85, 112, 6, { weight: 500, alpha: a });
-  text(caption.big, 85, 128, 13, { alpha: a, ls: 0.04 });
+  const y = caption.resgate && EM3D ? 206 : 112;                // no resgate, embaixo dos dois
+  text(caption.small, 85, y, 6, { weight: 500, alpha: a });
+  text(caption.big, 85, y + 16, 13, { alpha: a, ls: 0.04 });
 }
 function overlayText() {
   desenhaCreditos();
@@ -1512,10 +1561,7 @@ function overlayText() {
 let scanPattern = null, vignette = null;
 function layout() {
   const dpr = window.devicePixelRatio || 1;
-  const bar = document.querySelector('.bar').offsetHeight;
-  const touchH = document.body.classList.contains('touch') ? document.getElementById('touch').offsetHeight : 0;
-  const availW = Math.max(120, document.documentElement.clientWidth - 32) * dpr;
-  const availH = Math.max(120, window.innerHeight - bar - touchH - 48) * dpr;
+  const livre = espacoDaTela(), availW = livre.w * dpr, availH = livre.h * dpr;
   const k = Math.min(availH / H, availW / (W * ASPECT));
   // a placa do cenário é maior que a tela e é reduzida com suavização, então não precisa de escala inteira
   // (o vídeo tem 4,45 px por linha do cenário: acima de 5 só custaria tempo; o navegador amplia o resto)
@@ -1618,6 +1664,9 @@ for (const b of document.querySelectorAll('.tbtn')) {
   b.addEventListener('lostpointercapture', off);
   b.addEventListener('contextmenu', e => e.preventDefault());
 }
+// ao alcance da mão dela, o botão do soco vira o do resgate
+const bSoco = document.querySelector('.tbtn[data-k="punch"]'), rotuloSoco = bSoco ? bSoco.innerHTML : '';
+function botaoResgate(on) { if (!bSoco || bSoco.classList.contains('resgate') === on) return; bSoco.classList.toggle('resgate', on); if (on) bSoco.textContent = 'DAR A MÃO'; else bSoco.innerHTML = rotuloSoco; }
 const bCrt = document.getElementById('bCrt'), bSom = document.getElementById('bSom'), bFull = document.getElementById('bFull'), bCred = document.getElementById('bCred');
 function save() { try { localStorage.setItem(CONFIG, JSON.stringify({ crt, muted, creditos: creditosOn })); } catch (e) { /* sem armazenamento */ } }
 function toggleCrt() { crt = !crt; bCrt.setAttribute('aria-pressed', String(crt)); save(); }

@@ -110,15 +110,38 @@ body.touch .keys { display: none; }
   border: 2px solid var(--line);
   background: var(--panel);
   color: var(--ink);
-  font: 700 12px/1 var(--display);
-  letter-spacing: .06em;
+  padding: 0;
+  font: 700 12px/1.05 var(--display);
+  letter-spacing: .02em;
   touch-action: none;
 }
+.tbtn svg { display: block; width: 20px; height: 20px; margin: auto; fill: currentColor; pointer-events: none; }
+.pad .tbtn { color: var(--arrow); }
+.tbtn[data-k="left"] svg { transform: rotate(-90deg); }
+.tbtn[data-k="down"] svg { transform: rotate(180deg); }
+.tbtn[data-k="right"] svg { transform: rotate(90deg); }
 .cluster .tbtn { width: 58px; height: 58px; }
-.cluster .tbtn.mini { width: 40px; height: 40px; font-size: 11px; }
-@media (max-width: 360px) { .pad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); } .pad .tbtn { width: 46px; height: 46px; } .cluster .tbtn { width: 50px; height: 50px; } }
+.cluster .tbtn.mini { width: 40px; height: 40px; }
+.tbtn.mini svg { width: 15px; height: 15px; }
+@media (max-width: 360px) { .pad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 46px); } .pad .tbtn { width: 46px; height: 46px; } .cluster .tbtn { width: 50px; height: 50px; font-size: 10.5px; letter-spacing: 0; } }
 .tbtn.act { border-color: var(--heart); }
 .tbtn.on { background: #2a2350; }
+/* na hora do resgate, o botão do soco é a mão estendida */
+.tbtn.resgate { background: var(--heart); border-color: var(--arrow); color: #fff; font-size: 11px; letter-spacing: 0; animation: chama .7s ease-in-out infinite alternate; }
+@keyframes chama { to { box-shadow: 0 0 0 5px rgba(228, 223, 162, .35); } }
+@media (prefers-reduced-motion: reduce) { .tbtn.resgate { animation: none; } }
+/* celular deitado: a tela ocupa a altura toda, com os controles nos dois lados */
+body.lados #app { padding-block: 6px; gap: 0; }
+body.lados #touch { position: fixed; inset: auto 0 0 0; width: auto; max-width: none; align-items: flex-end; padding: 0 max(8px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px)); pointer-events: none; }
+body.lados .pad, body.lados .cluster { pointer-events: auto; }
+body.lados .pad { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(2, 50px); gap: 5px; }
+body.lados .pad .tbtn { width: 50px; height: 50px; }
+body.lados .cluster { display: grid; grid-template-columns: repeat(2, 58px); gap: 8px; justify-items: center; }
+body.lados .tbtn { background: rgba(19, 16, 42, .72); }
+body.lados .tbtn.resgate { background: var(--heart); }
+body.lados .bar { position: fixed; top: 8px; right: max(8px, env(safe-area-inset-right, 0px)); width: 132px; }
+body.lados .toggles { flex-direction: column; gap: 4px; width: 100%; }
+body.lados .bar button, body.lados .bar a { box-sizing: border-box; width: 100%; font-size: 10px; letter-spacing: .04em; text-align: center; padding: 4px 6px; background: rgba(19, 16, 42, .72); }
 </style>
 
 <div id="app">
@@ -137,13 +160,13 @@ body.touch .keys { display: none; }
   </div>
   <div id="touch">
     <div class="pad">
-      <button class="tbtn" type="button" data-k="up" aria-label="Pular">▲</button>
-      <button class="tbtn" type="button" data-k="left" aria-label="Esquerda">◀</button>
-      <button class="tbtn" type="button" data-k="down" aria-label="Descer">▼</button>
-      <button class="tbtn" type="button" data-k="right" aria-label="Direita">▶</button>
+      <button class="tbtn" type="button" data-k="up" aria-label="Pular"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
+      <button class="tbtn" type="button" data-k="left" aria-label="Esquerda"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
+      <button class="tbtn" type="button" data-k="down" aria-label="Descer"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
+      <button class="tbtn" type="button" data-k="right" aria-label="Direita"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6 11 10.4H1z"/></svg></button>
     </div>
     <div class="cluster">
-      <button class="tbtn mini" type="button" data-k="pause" aria-label="Pausa">II</button>
+      <button class="tbtn mini" type="button" data-k="pause" aria-label="Pausa"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h2.6v9H2.5zM6.9 1.5h2.6v9H6.9z"/></svg></button>
       <button class="tbtn act" type="button" data-k="kick">CHUTE</button>
       <button class="tbtn act" type="button" data-k="punch">SOCO</button>
       <button class="tbtn act" type="button" data-k="jump">PULAR</button>

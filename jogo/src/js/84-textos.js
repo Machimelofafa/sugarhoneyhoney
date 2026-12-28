@@ -22,8 +22,9 @@ function drawCaption() {
   if (!caption || emMontagem()) return;
   const t = caption.t, d = caption.dur;
   const a = Math.min(1, t / 15, (d - t) / 20);
-  text(caption.small, 85, 112, 6, { weight: 500, alpha: a });
-  text(caption.big, 85, 128, 13, { alpha: a, ls: 0.04 });
+  const y = caption.resgate && EM3D ? 206 : 112;                // no resgate, embaixo dos dois
+  text(caption.small, 85, y, 6, { weight: 500, alpha: a });
+  text(caption.big, 85, y + 16, 13, { alpha: a, ls: 0.04 });
 }
 function overlayText() {
   desenhaCreditos();

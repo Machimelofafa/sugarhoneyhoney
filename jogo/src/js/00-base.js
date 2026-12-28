@@ -9,8 +9,15 @@ const HD = A.hd;                 // cenário com os pixels do vídeo (ferramenta
 const HX = HD.hx, HY = HD.hy;    // px da placa por célula
 const PAL = HD.pal;              // cores medidas no quadro de referência
 const STEP_FRAMES = 10;          // o cenário original anima a ~6 passos por segundo
+// o que sobra da janela para a tela do jogo. No celular deitado os controles ficam dos lados, por cima do que passar da largura deles
+function espacoDaTela() {
+  const toque = document.body.classList.contains('touch'), w = document.documentElement.clientWidth, h = window.innerHeight, lados = toque && w > h && h <= 520; document.body.classList.toggle('lados', lados);
+  if (lados) return { w: Math.max(120, w - 16, 0), h: Math.max(120, h - 12) };
+  return { w: Math.max(120, w - 32), h: Math.max(120, h - document.querySelector('.bar').offsetHeight - (toque ? document.getElementById('touch').offsetHeight : 0) - 48) };
+}
+const EM3D = !!document.getElementById('gl');      // os módulos daqui servem às duas versões; o que só vale numa delas olha isto
 const FONT = "'Jost', 'Futura', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif";
-const CONFIG = document.getElementById('gl') ? 'despedida-config-3d' : 'despedida-config-2';      // cada versão guarda as suas escolhas
+const CONFIG = EM3D ? 'despedida-config-3d' : 'despedida-config-2';      // cada versão guarda as suas escolhas
 const ROTULO = 'o jogo da abertura';
 const OUT = '#000000';
 const DBG = new URLSearchParams(location.search).has('dbg');   // ganchos de teste locais

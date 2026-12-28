@@ -5,7 +5,7 @@ const pick = (ator, nome, i) => { const l = ANIM[ator][nome]; return l[((Math.fl
 
 function heroSprite() {
   const h = hero;
-  const moving = (keys.left || keys.right) && state === 'play';
+  const moving = (keys.left || keys.right) && state === 'play' && h.state !== 'espanto';
   if (h.state === 'burn') return pick('hero', 'hurt', 1);
   if (h.state === 'sink') return pick('hero', 'swim', h.walk / 5);
   if (h.state === 'trap' || h.state === 'abismo') return pick('hero', 'fall', 1);

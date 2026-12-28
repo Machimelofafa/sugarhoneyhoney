@@ -5,7 +5,7 @@
 const PIER = 0, FOSSO3 = -0.416, MEIO = 2.86, TETO = 5.6, RIO_ALTO = 2.42, RIO_BAIXO = -0.95;
 const ZPAREDE = -2.5, ZCORTINA = -5.9, ZTETO = -8.5, ZMEIO = -3.9;                 // parede de pedra; cortina; por onde se anda no alto e no meio
 const colX = (c, z) => xDe(c * OVX, z);                                                 // coluna da fase → x do palco
-const COR3 = { piso: '#3b3a42', pisoEsc: '#2b2a30', tapete: '#55576e', aba: '#b9b6c2', teto: '#3a2a40', cortina: '#2c0d45', pedra: '#0d4246', limo: '#12524f', indigo: '#25254f', pier: '#3d3e5c', degrau: '#a3a0ab', preto: '#0b0a10', vermelho: '#c8000e', seta: '#efe98a', cano: '#c3c0cc', roxo: '#35124a' };
+const COR3 = { piso: '#2c2b3c', pisoEsc: '#1b1a28', tapete: '#55576e', aba: '#b9b6c2', teto: '#3a2a40', cortina: '#2c0d45', pedra: '#093236', limo: '#0d3f3d', indigo: '#25254f', pier: '#3d3e5c', degrau: '#a3a0ab', preto: '#0b0a10', vermelho: '#c8000e', seta: '#efe98a', cano: '#c3c0cc', roxo: '#35124a' };
 const palco = { fixo: null, setas: [], movel: {} };
 let seta3 = null;
 
@@ -54,7 +54,7 @@ function voronoi(centros, caixa, folga) {
 }
 const gasta = (p, n) => { for (let k = 0; k < n; k++) { const r = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; r.push([mix(a[0], b[0], 0.16), mix(a[1], b[1], 0.16)], [mix(a[0], b[0], 0.84), mix(a[1], b[1], 0.84)]); }); p = r; } return p; };
 function muro(m, centros, caixa, leva, rnd, alto = 0.17) {
-  for (const p of voronoi(centros, caixa, 0.022)) { if (p.length < 3 || Math.abs(area2(p)) < 0.03) continue; const h = alto * (0.7 + rnd() * 0.6); m.pinta(MAT.pedra, V.mix(rgb(COR3.pedra), rgb(rnd() < 0.3 ? COR3.limo : '#0c3836'), rnd() * 0.7), 40 + rnd() * 215); m.placa(gasta(gasta(p, 1), 1), -0.03, h, leva, [[0, h * 0.45], [0.02, h * 0.78], [0.055, h * 0.95], [0.12, h]]); }
+  for (const p of voronoi(centros, caixa, 0.022)) { if (p.length < 3 || Math.abs(area2(p)) < 0.03) continue; const h = alto * (0.7 + rnd() * 0.6); m.pinta(MAT.pedra, V.mix(rgb(COR3.pedra), rgb(rnd() < 0.3 ? COR3.limo : '#082a2a'), rnd() * 0.7), 40 + rnd() * 215); m.placa(gasta(gasta(p, 1), 1), -0.03, h, leva, [[0, h * 0.45], [0.02, h * 0.78], [0.055, h * 0.95], [0.12, h]]); }
 }
 
 // ---------- a cortina: um pano pendurado na beira do teto, com pregas que abrem para baixo ----------
@@ -156,7 +156,8 @@ function montarPalco() {
 
   // ----- torre e escada rolante -----
   const t1 = [xDe(722, -6.15), -6.15], t2 = [xDe(845, -10.9), -10.9]; palco.torre = { a: t1, b: t2 };
-  m.pinta(MAT.metal, '#a9a6b3'); for (const [x, z] of [t1, t2]) { m.caixa(x - 0.17, TETO, z - 0.17, x + 0.17, 14.6, z + 0.17, 0.05); m.caixa(x - 0.3, TETO, z - 0.3, x + 0.3, TETO + 0.12, z + 0.3, 0.03); for (let y = TETO + 0.7; y < 14; y += 1.15) m.caixa(x - 0.2, y, z - 0.2, x + 0.2, y + 0.07, z + 0.2, 0.02); }
+  const poste = (m, [x, z]) => { m.pinta(MAT.metal, '#a9a6b3'); m.caixa(x - 0.17, TETO, z - 0.17, x + 0.17, 14.6, z + 0.17, 0.05); m.caixa(x - 0.3, TETO, z - 0.3, x + 0.3, TETO + 0.12, z + 0.3, 0.03); for (let y = TETO + 0.7; y < 14; y += 1.15) m.caixa(x - 0.2, y, z - 0.2, x + 0.2, y + 0.07, z + 0.2, 0.02); }; poste(m, t2); { const f = new Malha(); poste(f, t1); palco.poste = f.pronta(); }      // o da frente é uma peça à parte
+  m.pinta(MAT.metal, '#a9a6b3');
   m.cano([[t1[0], 14.4, t1[1]], [t2[0], 14.4, t2[1]]], 0.12, 12); m.cano([[t1[0], 11.8, t1[1]], [t2[0], 11.8, t2[1]]], 0.08, 12);
   const a = [colX(165, -6.6), MEIO, -6.6], b = [colX(127.5, ZTETO), TETO, ZTETO], dx = b[0] - a[0], dz = b[2] - a[2], comp = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx), lg = 0.86, sobe = TETO - MEIO, nn = 14; palco.rolante = { a, b };
   m.em(M4.poe(a, ry));                                       // daqui em diante: x ao longo da subida, z para o lado
@@ -195,7 +196,7 @@ function montarPalco() {
   mv.grade = nova(q => {                                      // no plano entre os dois postes: x = ao longo, y = altura a partir do pé
     const L = Math.hypot(t2[0] - t1[0], t2[1] - t1[1]) - 0.5, r2 = sorteio(77), H = 6.2; q.pinta(MAT.metal, '#a7a4b0'); for (let i = 0; i <= 5; i++) q.cano([[L * i / 5, 0.02, 0], [L * i / 5, H, 0]], i % 5 ? 0.045 : 0.075, 10);
     for (let y = 0.05; y < H; y += 0.78) q.cano([[0, y, 0], [L, y, 0]], 0.05, 8); q.pinta(MAT.metal, '#7d7a87'); for (let j = 0; j < 8; j++) for (let i = 0; i < 5; i++) if (r2() < 0.5) { const s = r2() < 0.75, x = L * i / 5, y = 0.05 + j * 0.78; q.cano([[x, s ? y : y + 0.78, 0.03], [x + L / 5 * (0.6 + r2() * 0.4), s ? y + 0.78 : y, 0.03]], 0.028, 6); }
-    q.pinta(MAT.laca, COR3.vermelho, 250).caixa(-0.06, -0.06, -0.09, L + 0.06, 0.1, 0.09, 0.03); });
+    q.pinta(MAT.laca, '#8e0410', 252).caixa(-0.06, -0.06, -0.09, L + 0.06, 0.1, 0.09, 0.03); });
   // tampa do vão: inteira antes do raio; depois dele, em pedaços que caem
   const cel = [], r3 = sorteio(31), pol = [...BEIRA_E.map(p => p.slice()), ...BEIRA_D.slice().reverse()], nz = 6; mv.tampa = nova(q => { q.pinta(MAT.piso, COR3.teto).piso(pol, TETO - 0.3, TETO, 0.012); cortina(q, [[VAO_X[0], ZCORTINA, 0.1], [VAO_X[1], ZCORTINA, 0.1]], MEIO, TETO - 0.2, r3); sanefa(q, [[VAO_X[0], -5.8], [VAO_X[1], -5.8]], TETO - 0.08, r3); q.pinta(MAT.terra, '#1a0c26').caixa(VAO_X[0] - 0.22, MEIO - 0.3, -12.1, VAO_X[1] + 0.22, TETO - 0.3, -6.4, 0.02); });
   for (let i = 0; i < 26; i++) cel.push([VAO_X[0] + r3() * (VAO_X[1] - VAO_X[0]), -12.2 + r3() * 6.3]); palco.cacosTeto = voronoi(cel, [VAO_X[0] - 0.15, -12.4, VAO_X[1] + 0.15, -5.75], 0.004).map((p, i) => { if (p.length < 3) return null; const c = p.reduce((s, q) => [s[0] + q[0] / p.length, s[1] + q[1] / p.length], [0, 0]); return { c, r: [r3() - 0.5, r3() - 0.5, r3() - 0.5], v: r3(), malha: nova(q => { q.pinta(MAT.piso, COR3.teto).piso(p.map(k => [k[0] - c[0], k[1] - c[1]]), -0.3, 0, 0.03); q.pinta(MAT.terra, '#2a1238').piso(p.map(k => [(k[0] - c[0]) * 0.8, (k[1] - c[1]) * 0.8]), -0.3 - 0.5 * r3(), -0.29, 0.05); }) }; }).filter(Boolean);
@@ -203,14 +204,21 @@ function montarPalco() {
 }
 
 // ---------- o que muda a cada quadro ----------
+// quando o poste da frente fica entre a câmera e o herói (ou o casal), ele se desfaz em parte: a grade, a passagem e o herói continuam à vista
+palco.ralo = 1;
+function passoPoste(dt) {
+  const e = state === 'win' && ator3.duo || ator3.hero, larg = e === ator3.duo ? 1.9 : 0.55; let alvo = 1; if (e && palco.torre && e.p[1] > TETO - 0.6 && !(montagem.item && !elenco3)) { const [x, z] = palco.torre.a, dx = CAM.olho[0] - e.p[0], dz = CAM.olho[2] - e.p[2], k = (z - e.p[2]) / (dz || 1e-3), longe = Math.abs(e.p[0] + dx * k - x) * Math.abs(dz) / Math.hypot(dx, dz); if (k > 0 && k < 1) alvo = clamp((longe - larg) / 0.6, larg > 1 ? 0.1 : 0.22, 1); }
+  palco.ralo = dt ? mix(palco.ralo, alvo, 1 - Math.exp(-dt * 9)) : palco.ralo;
+}
 const plat3 = { y: PATAMAR };
 function desenhaPalco(passada, t) {
   const mv = palco.movel; desenhaMalha(palco.fixo, null, passada); moveSetas(t, passada);
-  const jogando = state === 'play' || state === 'over', cl = jogando ? lajeMeio(playFrames) : lajeVideo(t); desenhaMalha(mv.laje, M4.poe([colX(cl, -1.05), FOSSO3 - 0.03, 0.02]), passada);
+  const cl = elenco3 && elenco3.laje ? elenco3.laje : fogoDoJogo() ? lajeMeio(playFrames) : lajeVideo(elenco3 && elenco3.fogo !== undefined ? elenco3.fogo / 6 : t); desenhaMalha(mv.laje, M4.poe([colX(cl, -1.05), FOSSO3 - 0.03, 0.02]), passada);
   desenhaMalha(mv.plataforma, M4.poe([0, plat3.y, 0]), passada);
   const f = alcapaoFase(), G = ALC, c = G.fechado + G.abrindo + G.aberto + G.fechando, p = ((playFrames + G.atraso) % c + c) % c, abre = f === 'fechado' ? 0 : f === 'aberto' ? 1 : f === 'abrindo' ? suave(p - G.fechado, 0, G.abrindo) : 1 - suave(p - (c - G.fechando), 0, G.fechando), an = abre * 1.5;
   desenhaMalha(mv.folha, M4.poe([ALC_X[0], TETO, ALC_Z[0]], 0, 1, 0, -an), passada); desenhaMalha(mv.folha, M4.poe([ALC_X[1], TETO, ALC_Z[1]], Math.PI, 1, 0, -an), passada);
   const T = palco.torre, d = V.norma([T.b[0] - T.a[0], 0, T.b[1] - T.a[1]]); desenhaMalha(mv.grade, M4.poe([T.a[0] + d[0] * 0.25, TETO + 0.02 - gradeDy() * 0.052, T.a[1] + d[2] * 0.25], Math.atan2(-d[2], d[0])), passada);
+  desenhaMalha(palco.poste, null, passada, [1, 1, 1, palco.ralo]);
   if (vao.abre <= 0) desenhaMalha(mv.tampa, null, passada);
   else { desenhaMalha(mv.paredesVao, null, passada); const q = vao.abre * 1.5; for (const k of palco.cacosTeto) { const a = Math.max(0, q - k.v * 0.45); if (a >= 1) continue; desenhaMalha(k.malha, M4.poe([k.c[0], TETO - a * a * 7, k.c[1]], k.r[0] * a * 3, 1, k.r[1] * a * 4, k.r[2] * a * 4), passada); } }
 }

@@ -41,27 +41,34 @@ def prateleiras(tam,W,H=1e9):                                   # em prateleiras
 def olhos(pasta):                                                # a faixa dos olhos: cinco quadros, um por imagem
     L=[]
     for k in range(5): L.append((Image.open(f'{pasta}/faixa.{k}.webp').convert('RGB'),Image.open(f'{pasta}/faixa.{k}.cor.webp').convert('RGB')))
-    out=[]
-    for G,V in L:                                                # cor do vídeo em manchas largas
-        g=lin(np.asarray(G).astype(float)); W,H=G.size; v=lin(np.asarray(V.resize((W,H),0)).astype(float)); e=2.2*W/V.width; b=lambda u:nd.gaussian_filter(u,(e,e,0)); out.append((np.clip(g*np.clip((b(v)+.004)/(b(g)+.004),.2,3.5),0,1)**(1/2.2)*255).astype(np.uint8))
+    # cor do vídeo em manchas largas, a mesma correção para as cinco: a íris não muda de cor quando o olhar anda
+    g=[lin(np.asarray(G).astype(float)) for G,_ in L]; W,H=L[0][0].size; e=2.2*W/L[0][1].width; b=lambda u:nd.gaussian_filter(np.mean(u,0),(e,e,0)); k=np.clip((b([lin(np.asarray(V.resize((W,H),0)).astype(float)) for _,V in L])+.004)/(b(g)+.004),.2,3.5); out=[(np.clip(u*k,0,1)**(1/2.2)*255).astype(np.uint8) for u in g]
     return out
+def desce(pasta,larg=528):                                      # os olhos e a boca da moça: no vídeo a câmera desce por um rosto só; aqui, uma janela que desce por uma foto só
+    j=json.load(open(f'{pasta}/olhos.json')); W=round(larg*j['larg']/j['janela']); F=[]
+    for a in j['fotos']:                                         # a cor média da pele do vídeo; a mesma para as três bocas
+        v=np.asarray(Image.open(f'{pasta}/{a}.webp').convert('RGB').resize((W,round(W*j['alt']/j['larg'])),Image.LANCZOS)).astype(float); F.append(np.clip(lin(v)*np.array(j['tom']),0,1)**(1/2.2)*255)
+    return [f.astype(np.uint8) for f in F],{i:(b,round(x*W/j['larg']),round(y*W/j['larg'])) for i,(b,x,y) in j['quadros'].items()}
 def principal(pasta,saida,LARG=4096):
-    CH=json.load(open(AQUI+'/chaves.json')); CH={n:[i for i in v if os.path.exists(f'{pasta}/{n}.{i}.rec.webp')] for n,v in CH.items()}; T=[f'{n}.{i}' for n,v in CH.items() for i in v]; from multiprocessing import Pool
+    CH=json.load(open(AQUI+'/chaves.json')); ds=desce(pasta) if os.path.exists(f'{pasta}/olhos.json') else None; CH={n:[i for i in v if os.path.exists(f'{pasta}/{n}.{i}.rec.webp')] for n,v in CH.items()}; T=[f'{n}.{i}' for n,v in CH.items() for i in v]; from multiprocessing import Pool
     with Pool(int(os.environ.get('TH','4'))) as p: im=p.starmap(tom,[(k,pasta) for k in T]); mov=p.starmap(movimentos,[(n,v,pasta) for n,v in CH.items()])
     lim=[(k,)+r for k,r in zip(T,im)]; tem_olhos=os.path.exists(f'{pasta}/faixa.0.webp'); ol=olhos(pasta) if tem_olhos else []
     # no tamanho em que aparecem: 12 pixels por ponto do quadro (as figuras pequenas, 16)
     P=[]
     for k,c,a,r in lim:
         n=k.split('.')[0]; f=16 if n in('agua','beira') else 11; w=min(c.shape[1],(r[2]-r[0])*f); h=round(c.shape[0]*w/c.shape[1]); P.append((k,np.asarray(Image.fromarray(c).resize((w,h),Image.LANCZOS)),np.asarray(Image.fromarray(a).resize((w,h),Image.BOX)),r))
-    todos=[(p[1],p[2]) for p in P]+[(o,np.full(o.shape[:2],255,np.uint8)) for o in ol]; pos,H=prateleiras([(c.shape[1]+4,c.shape[0]+4) for c,_ in todos],LARG,LARG); nf=max(p[2] for p in pos)+1; alt=[max(y+a.shape[0]+4 for (_,a),(x,y,f) in zip(todos,pos) if f==n) for n in range(nf)]; alt=[v+v%2 for v in alt]; F=[np.zeros((v,LARG,3),np.uint8) for v in alt]; R=[np.zeros((v,LARG),np.uint8) for v in alt]
+    todos=[(p[1],p[2]) for p in P]+[(o,np.full(o.shape[:2],255,np.uint8)) for o in ol+(ds[0] if ds else [])]; pos,H=prateleiras([(c.shape[1]+4,c.shape[0]+4) for c,_ in todos],LARG,LARG); nf=max(p[2] for p in pos)+1; alt=[max(y+a.shape[0]+4 for (_,a),(x,y,f) in zip(todos,pos) if f==n) for n in range(nf)]; alt=[v+v%2 for v in alt]; F=[np.zeros((v,LARG,3),np.uint8) for v in alt]; R=[np.zeros((v,LARG),np.uint8) for v in alt]
     for (c,a),(x,y,f) in zip(todos,pos): h,w=a.shape; F[f][y:y+h+4,x:x+w+4]=np.pad(c,((2,2),(2,2),(0,0)),mode='edge'); R[f][y:y+h+4,x:x+w+4]=np.pad(a,2,mode='edge')
-    K={}; O=[]
+    K={}; O=[]; desceu=[]
     for m,((c,a),(x,y,f)) in enumerate(zip(todos,pos)):
         v=[x+2,y+2,a.shape[1],a.shape[0]]
         if m<len(P): n,i=P[m][0].split('.'); r=P[m][3]; K[i]=v+[r[0],r[1],r[2]-r[0],r[3]-r[1],f]
-        else: O.append(v+[0,0,52,11,f])
-    L=[(i,c,a) for s in mov for i,o in s.items() for c,a in o]; pm,hm=prateleiras([a.shape[1::-1] for _,_,a in L],1024); hm=max(hm,1); M=np.zeros((hm,1024,3),np.uint8); Fq={}
+        elif m<len(P)+len(ol): O.append(v+[0,0,52,11,f])
+        else: desceu.append((v,f))
+    for i,(b,wx,wy) in (ds[1] if ds else {}).items(): v,f=desceu[b]; K[i]=[v[0]+wx,v[1]+wy,528,448,2,0,48,28,f]
+    L=[(i,c,a) for s in mov for i,o in s.items() for c,a in o]+([(-1,0,np.full((14,26,3),(128,128,0),np.uint8))] if ds else []); pm,hm=prateleiras([a.shape[1::-1] for _,_,a in L],1024); hm=max(hm,1); M=np.zeros((hm,1024,3),np.uint8); Fq={}
     for (i,c,a),(x,y,_) in zip(L,pm): M[y:y+a.shape[0],x:x+a.shape[1]]=a; Fq.setdefault(str(i),[]).append([int(c),x,y])
+    if ds: parado=Fq.pop('-1')[0]; Fq.update({i:[[int(i)]+parado[1:]] for i in ds[1]})      # cada quadro tem a sua janela: nada a deslocar
     [(Image.fromarray(a).save(f'{saida}/planos{n}.webp',quality=int(os.environ.get('Q',80)),method=6),Image.fromarray(b[::2,::2]).save(f'{saida}/planos{n}_rec.webp',quality=70,method=6)) for n,(a,b) in enumerate(zip(F,R))]; Image.fromarray(M).save(f'{saida}/planos_mov.webp',lossless=True,quality=100,method=6); json.dump(dict(k=K,f=Fq,o=O),open(f'{saida}/planos.json','w'),separators=(',',':'))
     print([a.shape for a in F],M.shape,{e:os.path.getsize(f'{saida}/planos{e}')//1024 for e in [f'{n}.webp' for n in range(nf)]+['_mov.webp','.json']},'KB')
 if __name__=='__main__':

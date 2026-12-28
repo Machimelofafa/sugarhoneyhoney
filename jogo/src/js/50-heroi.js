@@ -19,7 +19,7 @@ function newGame() {
   girl = { x: 30, y: 60, dir: 1, estado: 'espera', t: 0, pausa: 60, alvo: 44, walk: 0 };
   checkpoint = { x: INICIO.x, y: INICIO.y };
   shards = []; respawnT = 0; playFrames = 0; winData = null; overData = null; introHearts = 0;
-  feitos = {}; estouros = []; raio = null; pendentes = []; vao.abre = 0; vao.aberto = false;
+  feitos = {}; estouros = []; raio = null; pendentes = []; vao.abre = 0; vao.aberto = false; caption = null; reiniciaCreditos();
 }
 
 const keys = { left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false };
@@ -33,7 +33,9 @@ function startGame() {
   musicaEm(0, true);
   // a abertura do vídeo até o começo do jogo: olhos com o elenco, o quadro geral, o painel enchendo de corações
   // e a moça com as mãos na boca (quadros 1-352)
-  tocar([{ tipo: 'olhos', a: 1, b: 106 }, { tipo: 'geral', a: 107, b: 207 }, { tipo: 'paineis', a: 208, b: 258 }, close('maos')],
+  // no 3D o quadro geral dá lugar, aos 5,5 s, ao salto por cima da laje e ao recuo diante das chamas, como no vídeo
+  const geral = EM3D ? [{ tipo: 'geral', a: 107, b: 160 }, { tipo: 'cena', nome: 'salto', a: 161, b: 207 }] : [{ tipo: 'geral', a: 107, b: 207 }];
+  tocar([{ tipo: 'olhos', a: 1, b: 106 }, ...geral, { tipo: 'paineis', a: 208, b: 258 }, close('maos')],
     () => { setState('play'); caption = { small: 'fase única', big: 'SUBA ATÉ ELA', t: 0, dur: 170 }; });
 }
 
@@ -72,7 +74,7 @@ function caiuFora(kind) {
   if (kind === 'trap') {
     SFX.splash();
     // como na abertura: o herói afunda, a moça cruza os braços enquanto um coração racha, ele passa a mão no rosto
-    const itens = feitos.agua ? [close('agua')] : [close('agua'), close('aflicao'), close('rosto')];
+    const itens = feitos.agua ? [close('agua')] : [close('agua'), close('aflicao'), close('rosto'), ...(h.hp > 0 ? cenas('volta') : [])];
     feitos.agua = true;
     respawnT = 1e9; tocar(itens, volta);
   } else { SFX.hurt(); respawnT = 50; shatterSlot(0, h.hp); if (h.hp <= 0) { respawnT = 1e9; depois(40, startGameOver); } }
@@ -131,6 +133,8 @@ function updateHero() {
   h.x = clamp(h.x + h.vx, 4, W - 4);
   h.walk += Math.abs(h.x - px);
 
+  // na primeira subida, a abertura mostra o vilão treinando, o herói chegando ao piso dele e a moça sozinha no alto
+  if (EM3D && h.lifting && !feitos.chegada) { feitos.chegada = true; tocar(cenas('chegada', 'moca'), () => { h.y = LIFT.top; h.vy = 0; h.lifting = false; h.ground = findLanding(h.x, h.y - 1, h.y + 1); }); return; }
   // esteira vertical: só puxa para cima quem está dentro dela, abaixo do piso do vilão
   const inLift = h.x >= LIFT.x0 && h.x <= LIFT.x1 && h.y > LIFT.top + 0.5 && h.y <= LIFT.bottom + 0.5 && h.vy >= -0.5;
   h.lifting = false;
@@ -221,25 +225,26 @@ function afterMove(px) {
   if ((gid === 'escadaE' && h.x < 40 || gid === 'patamar') && checkpoint.y > 161) checkpoint = { x: 21, y: 161 };
   if (gid === 'vfloor' && !vilaoDeCabeca() && checkpoint.y > 137) checkpoint = { x: 92, y: 137 };
   if (gid === 'ledgeR' && checkpoint.y > 130) checkpoint = { x: 150, y: 130 };
-  if (gid === 'ledgeR' && !feitos.jacare) { feitos.jacare = true; tocar([close('tenis'), close('sorriso')]); }   // os tênis e a moça sorrindo
+  if (gid === 'ledgeR' && !feitos.jacare) { feitos.jacare = true; tocar([close('tenis'), close('sorriso'), ...cenas('conjunto')]); }   // os tênis e a moça sorrindo
   if (gid === 'roof' || gid === 'rolante' && h.y < 70) {
     if (checkpoint.y > 58) checkpoint = { x: 124, y: 58 };
-    if (gid === 'roof' && !feitos.alto) { feitos.alto = true; tocar([close('olha')]); }                       // ela olha para o alto
+    if (gid === 'roof' && !feitos.alto) { feitos.alto = true; tocar([close('olha'), ...cenas('passeio')]); }  // ela olha para o alto
   }
 }
 
 function iniciaRaio() {
-  raio = { t: 0 }; hero.state = 'espanto'; hero.vx = 0; hero.crouch = false;
+  raio = { t: EM3D ? -34 : 0 }; hero.state = 'espanto';      // no 3D a câmera abre antes, para os dois e o ponto da ruptura estarem no quadro
+  hero.vx = 0; hero.crouch = false;
   girl.estado = 'beira'; girl.x = MOCA_BEIRA; girl.dir = 1;
-  SFX.raio();
+  if (!EM3D) SFX.raio();
 }
 function updateRaio() {
   if (!raio) return;
-  raio.t++;
+  raio.t++; if (EM3D && raio.t === 0) SFX.raio();
   if (raio.t > 8) vao.abre = Math.min(1, vao.abre + 0.06);
   if (raio.t === 36) {
     // a moça na beira, o raio, ela perde o equilíbrio; depois o close dela com a cabeça para trás
-    tocar([close('beira'), close('cabeca')], () => { raio = null; vao.aberto = true; vao.abre = 1; hero.state = 'normal'; caption = { small: 'estenda a mão', big: 'X', t: 0, dur: 150 }; });
+    tocar([close('beira'), close('cabeca')], () => { raio = null; vao.aberto = true; vao.abre = 1; hero.state = 'normal'; });
   }
 }
 
@@ -289,6 +294,7 @@ function startWin() {
   winData.side = 1; hero.x = girl.x + DUO_DX; hero.dir = -1; girl.dir = 1;
   if (temMusica()) musicaEm(1933 / VFPS, false); else SFX.win();
   // o fim da abertura: os créditos da direção, o abraço, o casal com o coração crescendo e o logotipo
-  tocar([close('direcao'), { tipo: 'duo', a: 1989, b: 2128 }, close('casal'), { tipo: 'logo', a: 2191, b: 2307 }], () => { winData.fimT = 0; });
+  // (no 3D, o vermelho do coração, quando cobre a tela, já é o do pingo do letreiro; e em vez do céu vazio, os dois se preparam para o gesto; a cena do abraço vai até o corte para o casal)
+  tocar([EM3D ? { tipo: 'cena', nome: 'gesto', a: 1933, b: 1988 } : close('direcao'), { tipo: 'duo', a: 1989, b: 2130 }, ...(EM3D ? [Object.assign(close('casal'), { b: 2176 }), { tipo: 'logo', a: 2177, b: 2307 }] : [close('casal'), { tipo: 'logo', a: 2191, b: 2307 }])], () => { winData.fimT = 0; });
 }
 function startGameOver() { setState('over'); overData = { pieces: null }; SFX.over(); musicaPara(); }
